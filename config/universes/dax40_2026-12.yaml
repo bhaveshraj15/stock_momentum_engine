@@ -1,0 +1,52 @@
+meta:
+  name: "DAX 40 (Dec 2026)"
+  exchange: "XETRA"
+  currency: "EUR"
+  rfr: 0.025
+  suffix: ".DE"
+  description: >
+    DAX 40 constituents as of 2026-12-23. Base list: Wikipedia components table (22 Sep 2025, after GEA/Scout24 joined),
+    plus STOXX June-2026 review (Hochtief in, Porsche SE out, eff. 2026-06-22); Dec-2025, Mar-2026, Sep-2026 and Dec-2026 reviews
+    reported no DAX changes. All tickers verified on yfinance (.DE Xetra listings).
+
+tickers:
+  - ADS.DE   # Adidas
+  - AIR.DE   # Airbus
+  - ALV.DE   # Allianz
+  - BAS.DE   # BASF
+  - BAYN.DE  # Bayer
+  - BEI.DE   # Beiersdorf
+  - BMW.DE   # BMW
+  - BNR.DE   # Brenntag
+  - CBK.DE   # Commerzbank
+  - CON.DE   # Continental
+  - DB1.DE   # Deutsche Boerse
+  - DBK.DE   # Deutsche Bank
+  - DHL.DE   # DHL Group (ex Deutsche Post, DPW)
+  - DTE.DE   # Deutsche Telekom
+  - DTG.DE   # Daimler Truck
+  - ENR.DE   # Siemens Energy
+  - EOAN.DE  # E.ON
+  - FME.DE   # Fresenius Medical Care
+  - FRE.DE   # Fresenius
+  - G1A.DE   # GEA Group
+  - G24.DE   # Scout24
+  - HEI.DE   # Heidelberg Materials
+  - HEN3.DE  # Henkel (pref)
+  - HNR1.DE  # Hannover Re
+  - HOT.DE   # Hochtief (added 2026-06-22, replaced Porsche SE)
+  - IFX.DE   # Infineon
+  - MBG.DE   # Mercedes-Benz Group
+  - MRK.DE   # Merck KGaA
+  - MTX.DE   # MTU Aero Engines
+  - MUV2.DE  # Munich Re
+  - QIA.DE   # Qiagen
+  - RHM.DE   # Rheinmetall
+  - RWE.DE   # RWE
+  - SAP.DE   # SAP
+  - SHL.DE   # Siemens Healthineers
+  - SIE.DE   # Siemens
+  - SY1.DE   # Symrise
+  - VNA.DE   # Vonovia
+  - VOW3.DE  # Volkswagen (pref)
+  - ZAL.DE   # Zalando

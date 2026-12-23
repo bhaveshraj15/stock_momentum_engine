@@ -1,0 +1,61 @@
+meta:
+  name: "Nifty 50 (Dec 2026)"
+  exchange: "NSE"
+  currency: "INR"
+  rfr: 0.065
+  suffix: ".NS"
+  description: >
+    Nifty 50 constituents as of 2026-12-23 (after the 2026-09-30 rebalance: BSE in, Wipro out).
+    Source: official niftyindices.com constituent CSV, downloaded 2026-12-23. All tickers verified on yfinance.
+
+tickers:
+  - ADANIENT.NS    # Adani Enterprises Ltd.
+  - ADANIPORTS.NS  # Adani Ports and Special Economic Zone Ltd.
+  - APOLLOHOSP.NS  # Apollo Hospitals Enterprise Ltd.
+  - ASIANPAINT.NS  # Asian Paints Ltd.
+  - AXISBANK.NS    # Axis Bank Ltd.
+  - BAJAJ-AUTO.NS  # Bajaj Auto Ltd.
+  - BAJAJFINSV.NS  # Bajaj Finserv Ltd.
+  - BAJFINANCE.NS  # Bajaj Finance Ltd.
+  - BEL.NS         # Bharat Electronics Ltd.
+  - BHARTIARTL.NS  # Bharti Airtel Ltd.
+  - BSE.NS         # BSE Ltd.
+  - CIPLA.NS       # Cipla Ltd.
+  - COALINDIA.NS   # Coal India Ltd.
+  - DRREDDY.NS     # Dr. Reddy's Laboratories Ltd.
+  - EICHERMOT.NS   # Eicher Motors Ltd.
+  - ETERNAL.NS     # Eternal Ltd.
+  - GRASIM.NS      # Grasim Industries Ltd.
+  - HCLTECH.NS     # HCL Technologies Ltd.
+  - HDFCBANK.NS    # HDFC Bank Ltd.
+  - HDFCLIFE.NS    # HDFC Life Insurance Company Ltd.
+  - HINDALCO.NS    # Hindalco Industries Ltd.
+  - HINDUNILVR.NS  # Hindustan Unilever Ltd.
+  - ICICIBANK.NS   # ICICI Bank Ltd.
+  - INDIGO.NS      # InterGlobe Aviation Ltd.
+  - INFY.NS        # Infosys Ltd.
+  - ITC.NS         # ITC Ltd.
+  - JIOFIN.NS      # Jio Financial Services Ltd.
+  - JSWSTEEL.NS    # JSW Steel Ltd.
+  - KOTAKBANK.NS   # Kotak Mahindra Bank Ltd.
+  - LT.NS          # Larsen & Toubro Ltd.
+  - M&M.NS         # Mahindra & Mahindra Ltd.
+  - MARUTI.NS      # Maruti Suzuki India Ltd.
+  - MAXHEALTH.NS   # Max Healthcare Institute Ltd.
+  - NESTLEIND.NS   # Nestle India Ltd.
+  - NTPC.NS        # NTPC Ltd.
+  - ONGC.NS        # Oil & Natural Gas Corporation Ltd.
+  - POWERGRID.NS   # Power Grid Corporation of India Ltd.
+  - RELIANCE.NS    # Reliance Industries Ltd.
+  - SBILIFE.NS     # SBI Life Insurance Company Ltd.
+  - SBIN.NS        # State Bank of India
+  - SHRIRAMFIN.NS  # Shriram Finance Ltd.
+  - SUNPHARMA.NS   # Sun Pharmaceutical Industries Ltd.
+  - TATACONSUM.NS  # Tata Consumer Products Ltd.
+  - TATASTEEL.NS   # Tata Steel Ltd.
+  - TCS.NS         # Tata Consultancy Services Ltd.
+  - TECHM.NS       # Tech Mahindra Ltd.
+  - TITAN.NS       # Titan Company Ltd.
+  - TMPV.NS        # Tata Motors Passenger Vehicles Ltd.
+  - TRENT.NS       # Trent Ltd.
+  - ULTRACEMCO.NS  # UltraTech Cement Ltd.

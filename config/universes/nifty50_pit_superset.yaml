@@ -1,0 +1,99 @@
+meta:
+  name: "Nifty 50 PIT superset"
+  exchange: "NSE"
+  currency: "INR"
+  rfr: 0.065
+  suffix: ".NS"
+  description: >
+    Every stock that was a Nifty 50 member at any time since 2012-01-01 AND still has yfinance data
+    (86 of 93 historical members). Use with data/universe_history/nifty50_changes.csv to build point-in-time
+    membership masks. Temporary demerger dummies (ITCHOTELS, TMCV-as-dummy) excluded. Missing (no yfinance data, residual
+    survivorship bias): CAIRN.NS, HDFC.NS, IDFC.NS, JPASSOCIAT.NS, RANBAXY.NS, STER.NS, TATAMTRDVR.NS. See data/universe_history/README.md.
+
+tickers:
+  - ACC.NS
+  - ADANIENT.NS    # Adani Enterprises Ltd.
+  - ADANIPORTS.NS  # Adani Ports and Special Economic Zone Ltd.
+  - AMBUJACEM.NS   # Ambuja Cements Ltd.
+  - APOLLOHOSP.NS  # Apollo Hospitals Enterprise Ltd.
+  - ASIANPAINT.NS  # Asian Paints Ltd.
+  - AUROPHARMA.NS
+  - AXISBANK.NS    # Axis Bank Ltd.
+  - BAJAJ-AUTO.NS  # Bajaj Auto Ltd.
+  - BAJAJFINSV.NS  # Bajaj Finserv Ltd.
+  - BAJFINANCE.NS  # Bajaj Finance Ltd.
+  - BANKBARODA.NS  # Bank of Baroda
+  - BEL.NS         # Bharat Electronics Ltd.
+  - BHARTIARTL.NS  # Bharti Airtel Ltd.
+  - BHEL.NS
+  - BOSCHLTD.NS    # Bosch Ltd.
+  - BPCL.NS        # Bharat Petroleum Corporation Ltd.
+  - BRITANNIA.NS   # Britannia Industries Ltd.
+  - BSE.NS         # BSE Ltd.
+  - CIPLA.NS       # Cipla Ltd.
+  - COALINDIA.NS   # Coal India Ltd.
+  - DIVISLAB.NS    # Divi's Laboratories Ltd.
+  - DLF.NS         # DLF Ltd.
+  - DRREDDY.NS     # Dr. Reddy's Laboratories Ltd.
+  - EICHERMOT.NS   # Eicher Motors Ltd.
+  - ETERNAL.NS     # Eternal Ltd.
+  - GAIL.NS        # GAIL (India) Ltd.
+  - GRASIM.NS      # Grasim Industries Ltd.
+  - HCLTECH.NS     # HCL Technologies Ltd.
+  - HDFCBANK.NS    # HDFC Bank Ltd.
+  - HDFCLIFE.NS    # HDFC Life Insurance Company Ltd.
+  - HEROMOTOCO.NS
+  - HINDALCO.NS    # Hindalco Industries Ltd.
+  - HINDPETRO.NS
+  - HINDUNILVR.NS  # Hindustan Unilever Ltd.
+  - ICICIBANK.NS   # ICICI Bank Ltd.
+  - IDEA.NS        # Vodafone Idea Ltd.
+  - INDIGO.NS      # InterGlobe Aviation Ltd.
+  - INDUSINDBK.NS
+  - INDUSTOWER.NS
+  - INFY.NS        # Infosys Ltd.
+  - IOC.NS         # Indian Oil Corporation Ltd.
+  - ITC.NS         # ITC Ltd.
+  - JINDALSTEL.NS  # Jindal Steel Ltd.
+  - JIOFIN.NS      # Jio Financial Services Ltd.
+  - JSWSTEEL.NS    # JSW Steel Ltd.
+  - KOTAKBANK.NS   # Kotak Mahindra Bank Ltd.
+  - LT.NS          # Larsen & Toubro Ltd.
+  - LTM.NS         # LTM Ltd.
+  - LUPIN.NS
+  - M&M.NS         # Mahindra & Mahindra Ltd.
+  - MARUTI.NS      # Maruti Suzuki India Ltd.
+  - MAXHEALTH.NS   # Max Healthcare Institute Ltd.
+  - NESTLEIND.NS   # Nestle India Ltd.
+  - NMDC.NS
+  - NTPC.NS        # NTPC Ltd.
+  - ONGC.NS        # Oil & Natural Gas Corporation Ltd.
+  - PNB.NS         # Punjab National Bank
+  - POWERGRID.NS   # Power Grid Corporation of India Ltd.
+  - RCOM.NS
+  - RELIANCE.NS    # Reliance Industries Ltd.
+  - RELINFRA.NS
+  - RPOWER.NS
+  - SAIL.NS
+  - SAMMAANCAP.NS
+  - SBILIFE.NS     # SBI Life Insurance Company Ltd.
+  - SBIN.NS        # State Bank of India
+  - SHREECEM.NS
+  - SHRIRAMFIN.NS  # Shriram Finance Ltd.
+  - SIEMENS.NS     # Siemens Ltd.
+  - SUNPHARMA.NS   # Sun Pharmaceutical Industries Ltd.
+  - TATACONSUM.NS  # Tata Consumer Products Ltd.
+  - TATAPOWER.NS   # Tata Power Co. Ltd.
+  - TATASTEEL.NS   # Tata Steel Ltd.
+  - TCS.NS         # Tata Consultancy Services Ltd.
+  - TECHM.NS       # Tech Mahindra Ltd.
+  - TITAN.NS       # Titan Company Ltd.
+  - TMPV.NS        # Tata Motors Passenger Vehicles Ltd.
+  - TRENT.NS       # Trent Ltd.
+  - ULTRACEMCO.NS  # UltraTech Cement Ltd.
+  - UNITDSPR.NS
+  - UPL.NS
+  - VEDL.NS        # Vedanta Ltd.
+  - WIPRO.NS       # Wipro Ltd.
+  - YESBANK.NS
+  - ZEEL.NS
