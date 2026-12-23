@@ -39,7 +39,8 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
+          cache: pip
 
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -130,13 +131,21 @@ jobs:
           rm -rf data/cache/
           find . -type d -name __pycache__ -exec rm -rf {} +
 
-      # ── Commit CSVs + MD to picks/weekly branch ──────────────────────
+      # ── Keep the CSVs as a downloadable artifact (no CSV files in git) ─
+      - name: Upload CSV picks
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-picks-csv
+          path: output/runs/*.csv
+          retention-days: 90
+
+      # ── Commit the markdown report to the picks/weekly branch ────────
       - name: Commit to picks/weekly branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -B picks/weekly
-          git add output/runs/*.csv output/runs/*.md
+          git add -f output/runs/*.md
           git diff --cached --quiet && echo "No changes to commit" || \
           git commit -m "chore(picks): weekly run $(date +%Y-%m-%d)"
           git push origin picks/weekly --force

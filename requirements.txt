@@ -8,7 +8,7 @@
 yfinance>=0.2.50        # OHLCV downloads
  
 # --- Core data stack ---
-pandas>=2.0.0
+pandas>=2.2.0           # 'YE' resample alias
 numpy>=1.26.0
 pyarrow>=14.0.0         # parquet cache read/write
  
