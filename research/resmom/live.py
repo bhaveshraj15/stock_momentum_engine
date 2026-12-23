@@ -7,12 +7,13 @@ Run every weekend, after Friday's close:
 The account is re-simulated from START with the same engine as the backtest (look-ahead
 tested), and only NEW days / trades are appended to the ledger: rows already written never
 change. Files: output/resmom/paper/nav.csv, trades.csv, orders_<date>.md, holdings.csv
-Settings: output/resmom/chosen.json["n500"] (chosen on 2007-2020 only, see study.py).
+Settings: research/resmom/config.json (frozen; chosen on 2007-2020 only, see study.py).
 """
 from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,8 +21,9 @@ import pandas as pd
 from research.resmom import study as S
 from research.resmom.engine import Config, backtest
 
-START = "2026-12-24"       # first decision on the week's last trading day -> fills Mon 28 Dec
-UNIVERSE = "n500"
+CONFIG = json.loads((Path(__file__).with_name("config.json")).read_text())
+START = CONFIG["start"]     # first decision on the week's last trading day -> fills Mon 28 Dec
+UNIVERSE = CONFIG["universe"]
 PAPER = S.OUT / "paper"
 
 
@@ -33,7 +35,7 @@ def main():
         from research.resmom.data import build
         build()
     PAPER.mkdir(parents=True, exist_ok=True)
-    cfg_d = json.loads((S.OUT / "chosen.json").read_text())[UNIVERSE]
+    cfg_d = {k: v for k, v in CONFIG.items() if k in Config.__dataclass_fields__}
     cfg = Config(**cfg_d)
     d = S.load(UNIVERSE)
     close = d["close"]

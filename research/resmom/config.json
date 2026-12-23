@@ -1,0 +1,11 @@
+{
+ "_note": "Frozen 2026-12-23. Chosen on 2007-2020 data only (research/resmom/study.py), tested once on 2021-2026. Do not retune on later data.",
+ "universe": "n500",
+ "start": "2026-12-24",
+ "signal": "residual",
+ "top_n": 15,
+ "buffer": 30,
+ "sma": 100,
+ "max_per_industry": 3,
+ "exit_rank": 60
+}
