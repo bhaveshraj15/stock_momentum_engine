@@ -111,9 +111,9 @@ def _download_batch(
             failed.extend(chunk)
             continue
 
-        # yfinance returns a MultiIndex DataFrame when >1 ticker is requested,
-        # but a flat DataFrame for a single ticker — normalise both cases.
-        if len(chunk) == 1:
+        # Older yfinance returns flat columns for a single ticker; newer versions
+        # already return (field, ticker) MultiIndex columns — only wrap the flat case.
+        if len(chunk) == 1 and not isinstance(raw.columns, pd.MultiIndex):
             ticker = chunk[0]
             raw.columns = pd.MultiIndex.from_tuples(
                 [(col, ticker) for col in raw.columns]
