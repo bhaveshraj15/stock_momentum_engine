@@ -1,0 +1,50 @@
+# ETF rotation portfolio — state file for weekly_picker.py
+# Research: research/etf_rotation.py + research/rotation_checks.py
+#   (2006-2026 backtest ~17%/yr, worst drop -32%; static 1/3 Nifty/gold/Nasdaq
+#    made ~15%/yr, -28% with no trading: expect roughly 13-17%/yr, ~-30% drops)
+# After you place the orders, update `cash` and `holdings` to your real fills
+# (or run the picker with --apply to write the planned orders here).
+name: etf_50k
+universe: etf_sleeves      # ranked on long spliced histories, traded via etf_map
+currency: INR
+
+strategy:
+  lookback_months: [6, 12]  # rank on 6- and 12-month windows, ranks summed
+  skip_days: 0              # include the latest month
+  score: sharpe             # (return - cash) / volatility: fair across gold vs sector ETFs
+  rfr: 0.065                # cash rate used inside the sharpe score (as in the backtest)
+  abs_filter_12m: 0.06      # only hold assets whose 12-month return beats ~cash (6%)
+  top_n: 3                  # ETFs to hold
+  sell_rank: 6              # sell a holding only when it drops below this rank
+  corr_threshold: 0.85
+  corr_window: 126
+
+costs:
+  pct_per_side: 0.001       # spread + exchange/SEBI/GST/stamp (ETFs: no 0.1% STT on buys)
+  fixed_per_order: 10       # DP charge (~Rs 16 per sell) averaged over buys and sells
+  price_buffer: 0.01
+
+# sleeve (signal history) -> ETF you actually buy.  Delete a line to exclude it.
+etf_map:
+  NIFTY50: NIFTYBEES.NS
+  NEXT50: JUNIORBEES.NS
+  MIDCAP: MID150BEES.NS      # signal uses Nifty Midcap 50 index history
+  BANK: BANKBEES.NS
+  PSUBANK: PSUBNKBEES.NS
+  IT: ITBEES.NS
+  PHARMA: PHARMABEES.NS
+  FMCG: FMCGIETF.NS
+  AUTO: AUTOBEES.NS
+  METAL: METALIETF.NS
+  ENERGY: ENERGY.NS          # thinner (~Rs 75 lakh/day): use limit orders
+  INFRA: INFRABEES.NS
+  REALTY: MOREALTY.NS
+  CPSE: CPSEETF.NS
+  GOLD: GOLDBEES.NS
+  SILVER: SILVERBEES.NS
+  NASDAQ100: MON100.NS       # can trade at a premium to NAV: check iNAV before buying
+  SP500: MASPTOP50.NS        # S&P 500 Top 50 (closest NSE ETF; signal uses S&P 500)
+  HANGSENG: HNGSNGBEES.NS    # thin, can trade away from NAV: use limit orders
+
+cash: 50000
+holdings: {}              # TICKER.NS: units

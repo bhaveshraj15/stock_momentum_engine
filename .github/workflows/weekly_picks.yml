@@ -110,6 +110,16 @@ jobs:
               --output csv
           done
 
+      # ── Portfolio picker: exact orders for the small accounts ───────
+      # Reads cash/holdings from config/portfolios/*.yaml (keep them updated
+      # on main after you trade). Never --apply in CI.
+      - name: Run weekly portfolio picker
+        run: |
+          for pf in config/portfolios/*.yaml; do
+            echo "Picker — $pf"
+            python weekly_picker.py --portfolio "$pf" --output-dir output/runs
+          done
+
       # ── Generate markdown report ─────────────────────────────────────
       - name: Generate report
         run: python scripts/generate_report.py --date $(date +%Y%m%d) --output-dir output/runs

@@ -1,0 +1,22 @@
+# Weekly momentum portfolio — state file for weekly_picker.py
+# After you place the orders, update `cash` and `holdings` to your real fills
+# (or run the picker with --apply to write the planned orders here).
+name: nifty100_50k
+universe: config/universes/nifty100_2026-12.yaml
+currency: INR
+
+strategy:
+  lookback_months: 12     # rank by return over 12 months ...
+  skip_days: 21           # ... ending ~1 month ago (classic 12-1 momentum)
+  top_n: 10               # stocks to hold
+  sell_rank: 30           # sell a holding only when it drops below this rank
+  corr_threshold: 0.85    # drop a candidate this correlated with a better-ranked one
+  corr_window: 126        # trading days used for that correlation
+
+costs:
+  pct_per_side: 0.0017    # STT 0.1% + exchange/SEBI/GST/stamp ~0.02% + slippage 0.05%
+  fixed_per_order: 10     # DP charge (~Rs 16 per sell) averaged over buys and sells
+  price_buffer: 0.01      # size buys as if the open is 1% above the last close
+
+cash: 50000
+holdings: {}              # TICKER.NS: shares

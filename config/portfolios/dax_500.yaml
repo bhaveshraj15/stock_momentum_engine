@@ -1,0 +1,20 @@
+# Weekly momentum portfolio — state file for weekly_picker.py
+name: dax_500
+universe: config/universes/dax40_2026-12.yaml
+currency: EUR
+
+strategy:
+  lookback_months: 12
+  skip_days: 21
+  top_n: 4
+  sell_rank: 12
+  corr_threshold: 0.85
+  corr_window: 126
+
+costs:
+  pct_per_side: 0.001     # spread
+  fixed_per_order: 1.0    # Trade Republic / Scalable style flat fee
+  price_buffer: 0.01
+
+cash: 500
+holdings: {}              # TICKER.DE: shares
