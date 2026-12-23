@@ -334,15 +334,17 @@ class Portfolio:
             cash_per_new = cash_available / n_new
             for ticker in sorted(to_enter):
                 price = valid[ticker]
-                qty   = int(cash_per_new / price)
+                # Leave room for the buy-side fee, otherwise buy() raises
+                # "Insufficient cash" whenever fees_pct > 0.
+                qty   = int(cash_per_new / (price * (1 + self.fees_pct)))
                 if qty <= 0:
                     logger.warning(
                         "rebalance_to: %.2f insufficient for %s @ %.2f — skipped",
                         cash_per_new, ticker, price,
                     )
                     continue
-                if qty * price > self.cash:
-                    qty = int(self.cash / price)
+                if qty * price * (1 + self.fees_pct) > self.cash:
+                    qty = int(self.cash / (price * (1 + self.fees_pct)))
                 if qty > 0:
                     cost = qty * price
                     self.buy(ticker, qty, price, date)
