@@ -320,27 +320,152 @@ tickers:
 
 ---
 
+## Weekly Portfolio Picker
+
+`weekly_picker.py` turns the screener into exact weekly orders for a small real
+account: whole shares, broker costs, and a hold buffer so you rarely trade.
+
+```
+python weekly_picker.py --portfolio config/portfolios/nifty_50k.yaml          # Rs 50,000
+python weekly_picker.py --portfolio config/portfolios/dax_500.yaml            # EUR 500
+python weekly_picker.py --portfolio config/portfolios/dax_500.yaml --apply    # write orders into the YAML
+python weekly_picker.py --portfolio config/portfolios/nifty_50k.yaml --asof 2025-06-06
+```
+
+Each portfolio YAML holds the universe, strategy, costs, and your current `cash`
+and `holdings`. Keep `cash`/`holdings` in sync with your broker after each trade
+(or use `--apply`, then correct for the real fills).
+
+**Rule** (chosen by research/small_capital.py, 2013-2026, with whole shares and costs):
+
+| Parameter | Nifty Rs 50k | DAX EUR 500 |
+|---|---|---|
+| Score | 12-month return ending 1 month ago | same |
+| Gates (trend / min-return / volume) | off | off |
+| Hold `top_n` | 8 | 4 |
+| Sell when rank > `sell_rank` | 24 | 12 |
+| Diversification | skip candidates with corr > 0.85 to a better-ranked one | same |
+| Costs assumed | 0.17%/side + Rs 10/order | 0.1%/side + EUR 1/order |
+
+Buys split free cash equally over the new names; a name whose single share does
+not fit its cash slot is skipped for the next one. Holdings are never resized.
+The replay test (`tests/test_weekly_picker.py`) checks that the picker makes the
+same trades as the research simulator.
+
+### ETF rotation (`config/portfolios/etf_50k.yaml`)
+
+Rotates between one ETF per asset class: Indian broad and sector ETFs, gold,
+silver, Nasdaq 100, S&P 500 and Hang Seng. Rankings use long histories from
+`research/etf_data.py`: each ETF's own prices, with its underlying index in INR
+before the ETF existed. Orders are placed in the real ETF tickers listed in
+`etf_map`.
+
+| Parameter | Value |
+|---|---|
+| Score | Sharpe over 6 and 12 months (ranks summed), latest month included |
+| Absolute filter | hold only assets whose 12-month return > 6% (else cash / liquid ETF) |
+| Hold `top_n` / `sell_rank` | 3 / 6 |
+| Costs assumed | 0.1%/side + Rs 10/order |
+
+Backtest, 2006–2026 (`research/etf_rotation.py`, `research/rotation_checks.py`; index-only
+sleeves rescaled to ETF-like unit prices): about 17%/yr with a worst drop of −32%. Over the same
+period the Nifty 100 momentum stocks made about 15%/yr with a worst drop of −76%, and the Sensex
+about 11%/yr. When settings were chosen on 2006–2015 only, the best ten made about 16%/yr with a
+worst drop of −28% in 2016–2026. Gold matters most.
+
+Compare it with not trading at all: equal thirds of Nifty, gold and Nasdaq, rebalanced once a
+year, made about 15%/yr with a worst drop of −28% (arena engine, 2006–2026). Short-term capital
+gains tax (ETF holds last about 4 months) can erase the rotation's extra 2%/yr. Check your own tax
+position before choosing. (A 20-strategy comparison was run and archived locally; it is not in
+the repository.)
+
+Backtest 2016-now (next-open fills, costs): Nifty ~10.9%/yr vs index ~12.4%
+(index-like); DAX ~20.5%/yr vs ~8.3% (survivor universe, 4 stocks: treat with
+caution). Weekly, bi-weekly and monthly checks perform about the same for this
+rule because the buffer, not the calendar, decides the trading.
+
+---
+
 ## Backtesting
 
-The backtest engine replays the momentum strategy on historical data using a strict walk-forward simulation — no lookahead, no future prices ever touch the scoring pipeline.
+The backtest engine replays the screener over history. At every rebalance date it runs the exact same gate → scorer → diversification stack as `pipeline.py`, but only on prices up to that date, then trades a simulated cash account to the new picks. Read [Rebalancing Mechanics](#rebalancing-mechanics) and [Timing and Lookahead](#timing-and-lookahead) before trusting the numbers — the portfolio logic has a few behaviours that change what the results mean.
 
 ### How It Works
 
-```
-For each rebalance date R:
-    prices.loc[:R]  ← slice to R only (zero lookahead)
-        ↓
-    Full scoring pipeline (same gates + scorers as pipeline.py)
-        ↓
-    DiversificationFilter → top_n picks
-        ↓
-    Portfolio.rebalance_to(picks, prices_on_R, R)
+The engine (`backtest/engine.py`) fetches prices once, then makes two passes.
 
-Every trading day:
-    Portfolio.update_prices(day_prices, day)  ← mark to market
-        ↓
-Equity curve = NAV history / initial_cash × 100  (indexed to 100)
 ```
+Fetch once: [start − lookback_days − 60 days  →  end]   (warm-up + backtest window)
+
+Pass 1 — signals (once per rebalance date R)
+    prices.loc[:R]                ← all history up to AND including R's close
+        ↓
+    Gates → Scorers → rank        (same Scorer as pipeline.py)
+        ↓
+    DiversificationFilter         (unless --no-diversify)
+        ↓
+    first top_n accepted picks → selected_on[R]
+
+Pass 2 — simulation (every trading day in [start, end])
+    if day is a rebalance date:
+        Portfolio.rebalance_to(selected_on[day], closes_on_day)   ← sell exits, buy entries
+    Portfolio.update_prices(closes_on_day)                        ← mark to market, NAV snapshot
+
+Equity curve = daily NAV / initial_cash × 100   (anchored at 100 on the day before start)
+```
+
+The components:
+
+| File | Role |
+|------|------|
+| `backtest_run.py` | CLI — builds a `BacktestEngine`, prints the summary, optionally writes CSVs |
+| `backtest/engine.py` | Fetches data, generates rebalance dates, runs both passes |
+| `backtest/portfolio.py` | Cash account — buys, sells, holdings, closed round-trips, daily NAV |
+| `backtest/metrics.py` | Total return, CAGR, max drawdown, Sharpe, Calmar from the equity curve |
+| `backtest/result.py` | `BacktestResult` — `summary()`, `to_csv()`, holds the `Portfolio` |
+| `backtest/reporter.py` | Human-readable rebalance blocks for `--verbose-rebalance` |
+
+### Rebalance Dates
+
+A rebalance happens on the first trading day on or after each period boundary inside `[start, end]`:
+
+| `--rebalance` | Boundary |
+|---------------|----------|
+| `weekly` | Every Monday |
+| `monthly` | 1st of each month |
+| `quarterly` | 1st of Jan / Apr / Jul / Oct |
+
+The portfolio holds cash until the first rebalance date. With `--start 2018-01-15 --rebalance monthly`, nothing is bought until early February, and that cash period counts toward CAGR.
+
+A rebalance is skipped (logged, and marked `skipped` in the rebalance log) if the price slice has fewer than `max(22, longest_lookback × 21 + 2)` rows. With the default `--lookback-days 730` this doesn't happen.
+
+### Rebalancing Mechanics
+
+`Portfolio.rebalance_to()` compares current holdings with the new picks and splits tickers into three groups:
+
+| Group | Definition | Action |
+|-------|-----------|--------|
+| **Exit** | Held, not in new picks | Sold in full at the rebalance day's close |
+| **Hold** | Held and still in new picks | **Left untouched** — same share count, not resized |
+| **Enter** | In new picks, not held | All cash on hand (sale proceeds + any leftover cash) split equally across them |
+
+This has consequences that differ from a textbook equal-weight momentum portfolio:
+
+**Weights drift — it is not equal-weight.** Only the first rebalance is equally weighted. After that, surviving positions keep whatever weight the market gave them. Example: two equal positions A and B; A doubles; at the next rebalance B is swapped for C. Result: **A = 67%, C = 33%**. Winners grow into large positions, so concentration rises over time.
+
+**Shrinking pick lists leave cash idle.** If you hold 10 names and only 4 pass the gates — all 4 already held — the other 6 are sold and the proceeds sit in cash until a later rebalance introduces a new name.
+
+**An empty pick list does nothing.** If no ticker passes the gates, or the scorer raises an exception (caught in `_select_tickers` and logged as `Scorer failed on slice`), `rebalance_to` returns early **without selling anything**. The portfolio keeps last period's holdings. In a broad sell-off where every stock fails the trend gate, the backtest stays fully invested in stale picks rather than moving to cash.
+
+**Whole shares only.** Entry quantity is `int(cash_per_ticker / price)`; the remainder stays as cash.
+
+**No transaction costs.** `Portfolio` supports a `fees_pct` parameter, but the engine does not pass it and there is no CLI flag, so every backtest runs with zero fees and zero slippage. This favours high-turnover configurations — weekly rebalancing in particular.
+
+### Timing and Lookahead
+
+The scorer never sees prices after the rebalance date, but it **does** see the rebalance day's own close, and trades fill at that same close. This is same-bar execution: in practice you cannot observe a closing price and still trade at it. The live workflow (score on Sunday, trade Monday) fills at a different price than the backtest assumes.
+
+`--lookback-days` sets how much warm-up history is fetched before `start`. The scorer's slice is not a rolling window: it starts at the fetch start and grows with each rebalance, so later rebalances see more history. The filters mostly read trailing windows (up to 12 months for momentum, 252 days for the return gate and volume scorer), so the main effect of extra history is on the EMA warm-up in `TrendFilter`.
 
 ### Running a Backtest
 
@@ -351,22 +476,49 @@ python backtest_run.py \
     --start 2018-01-01 \
     --end   2024-12-31
 
-# Sharpe mode, weekly rebalance, top 5 picks
+# Sharpe mode, weekly rebalance, top 5 picks, compared to the Nifty 50 index
 python backtest_run.py \
     --universe config/universes/nifty50.yaml \
     --start 2018-01-01 --end 2024-12-31 \
-    --mode sharpe --rebalance weekly --top-n 5
+    --mode sharpe --rebalance weekly --top-n 5 \
+    --benchmark "^NSEI"
 
 # No gate filters, no diversification — score the full universe
 python backtest_run.py \
     --start 2018-01-01 --end 2024-12-31 \
     --no-gates --no-diversify
 
-# Save all outputs to CSV
+# Print every rebalance (sells, buys, holdings) and save all outputs to CSV
 python backtest_run.py \
     --start 2018-01-01 --end 2024-12-31 \
-    --output csv
+    --verbose-rebalance --output csv
 ```
+
+### Using It from Python
+
+```python
+from backtest import BacktestEngine
+
+engine = BacktestEngine(
+    universe  = "config/universes/dax40.yaml",
+    start     = "2019-01-01",
+    end       = "2024-12-31",
+    top_n     = 5,
+    rebalance = "monthly",
+    mode      = "sortino",
+    benchmark = "^GDAXI",
+)
+result = engine.run()
+
+print(result.summary())                 # metrics table, strategy vs benchmark
+result.metrics                          # {"cagr": ..., "max_drawdown": ..., "sharpe": ...}
+result.equity_curve                     # daily NAV index, starts at 100
+result.rebalance_log                    # one row per rebalance: selected, n_passed, skipped
+result.portfolio.closed_positions_df    # every round-trip with realized P&L
+result.to_csv("output/backtests")
+```
+
+The `BacktestEngine` constructor defaults are not guaranteed to match the CLI defaults above. Pass every option explicitly, especially `volume_confirm`.
 
 ### Backtest CLI Reference
 
@@ -376,11 +528,11 @@ python backtest_run.py \
 | `--start` | required | Backtest start date `YYYY-MM-DD` |
 | `--end` | required | Backtest end date `YYYY-MM-DD` |
 | `--initial-cash` | `1,000,000` | Starting cash for portfolio simulation |
-| `--top-n` | `10` | Tickers to hold per period |
+| `--top-n` | `10` | Maximum tickers to hold per period |
 | `--rebalance` | `monthly` | `weekly`, `monthly`, `quarterly` |
 | `--mode` | `returns` | Scoring mode: `returns`, `sharpe`, `sortino` |
 | `--lookbacks` | `3 6 9 12` | Lookback periods in months |
-| `--lookback-days` | `730` | Days of price history fed to scorer |
+| `--lookback-days` | `730` | Days of warm-up history fetched before `--start` |
 | `--ema-fast` | `50` | Fast EMA span for TrendFilter |
 | `--ema-slow` | `100` | Slow EMA span for TrendFilter |
 | `--no-gates` | off | Skip all gate filters |
@@ -389,32 +541,40 @@ python backtest_run.py \
 | `--volume-weight` | `0.3` | Weight of volume scorer |
 | `--no-diversify` | off | Skip diversification filter |
 | `--div-threshold` | `0.85` | Max correlation between final picks |
-| `--max-picks` | none | Hard cap on final output after diversification |
-| `--benchmark` | none | Benchmark ticker (e.g. `^NSEI`, `^GDAXI`) |
+| `--max-picks` | none | Hard cap on accepted tickers inside the diversification filter (applied before `--top-n`) |
+| `--benchmark` | none | Benchmark ticker (e.g. `^NSEI`, `^GDAXI`) — buy-and-hold on its close |
 | `--cache-dir` | `data/cache` | Cache directory |
-| `--output` | none | `csv` — save all outputs to `output/backtests/` |
-| `-v, --verbose` | off | Print rebalance blocks with buys/sells |
+| `--output` | none | `csv` — save all outputs |
+| `--output-dir` | `output/backtests` | Directory for CSV outputs |
+| `--verbose-rebalance` | off | Print a block for each rebalance: sells, buys, holdings, cash |
+| `-v, --verbose` | off | Enable debug logging |
 
 ### Metrics
 
-| Metric | Description |
+All metrics are computed from the daily equity curve by `backtest/metrics.py`. The benchmark, if given, is treated as buy-and-hold on its close and gets the same metrics.
+
+| Metric | Calculation |
 |--------|-------------|
-| Total Return | `(Final NAV / Initial NAV) - 1` |
-| CAGR | Compound annual growth rate |
-| Max Drawdown | Peak-to-trough decline (worst case) |
-| Sharpe Ratio | Annualised excess return / annualised volatility |
-| Calmar Ratio | CAGR / \|Max Drawdown\| |
+| Total Return | `final / initial − 1` |
+| CAGR | `(final / initial) ^ (1 / years) − 1`, with years = calendar days / 365.25 |
+| Max Drawdown | Worst peak-to-trough fall of the equity curve |
+| Sharpe Ratio | `mean(daily return − daily rfr) × 252 / (std(daily return) × √252)`, rfr from the universe YAML |
+| Calmar Ratio | CAGR / absolute value of Max Drawdown |
+
+### Console Output
+
+A run prints the metrics table (strategy vs benchmark), final NAV, cash, realized and unrealized P&L, trade and position counts, rebalances (and how many were skipped), then open holdings and the 10 most recent closed positions.
 
 ### Output Files (with `--output csv`)
 
 ```
 output/backtests/
-  backtest_<universe>_<ts>_equity.csv        — daily NAV equity curve
-  backtest_<universe>_<ts>_rebalances.csv    — rebalance history with picks
-  portfolio_<ts>_holdings.csv               — current open positions
-  portfolio_<ts>_transactions.csv           — all buys and sells
-  portfolio_<ts>_closed_positions.csv       — closed round-trips with P&L
-  portfolio_<ts>_nav_history.csv            — daily NAV snapshots
+  backtest_<universe>_<ts>_equity.csv        — daily equity index, daily returns, benchmark
+  backtest_<universe>_<ts>_rebalances.csv    — one row per rebalance date with picks
+  portfolio_<ts>_holdings.csv                — open positions at the end date
+  portfolio_<ts>_transactions.csv            — every buy and sell
+  portfolio_<ts>_closed_positions.csv        — closed round-trips with P&L and holding days
+  portfolio_<ts>_nav_history.csv             — daily cash, invested value, positions, P&L
 ```
 
 ---
@@ -461,7 +621,7 @@ Switch to the `picks/weekly` branch on GitHub and open `picks_YYYYMMDD.md` for t
 Universe files contain current index constituents. Stocks that were delisted or removed from the index during the backtest period are not included, which overstates historical performance.
 
 **Look-ahead bias**
-All filters use data available at the time of scoring. However, yfinance adjusted close prices are adjusted retroactively for splits and dividends — historical prices may differ from what was available in real time.
+All filters use data available at the time of scoring. However, yfinance adjusted close prices are adjusted retroactively for splits and dividends — historical prices may differ from what was available in real time. In the backtest, picks are scored on the rebalance day's close and filled at that same close (see [Timing and Lookahead](#timing-and-lookahead)).
 
 **Data quality**
 yfinance is not a professional data source. Missing bars, incorrect splits, and stale prices are possible, especially for less liquid tickers. Always sanity-check picks before trading.
@@ -469,8 +629,14 @@ yfinance is not a professional data source. Missing bars, incorrect splits, and 
 **Execution assumptions**
 The engine assumes you can buy at Monday's open at the price seen on Sunday. In reality, gaps, liquidity constraints, and market impact will affect execution, especially for smaller ETFs.
 
+**No transaction costs in backtests**
+Backtests run with zero fees and zero slippage. `Portfolio` accepts `fees_pct`, but nothing wires it to the engine or CLI. Results overstate returns, most of all for weekly rebalancing and small `--top-n`.
+
 **No position sizing**
-The engine ranks picks but does not size positions. Equal weighting is assumed. Risk-based sizing (e.g. volatility targeting, Kelly) is not implemented.
+The screener ranks picks but does not size positions. In the backtest, new entries get equal shares of available cash, but existing holdings are never resized, so weights drift toward past winners (see [Rebalancing Mechanics](#rebalancing-mechanics)). Risk-based sizing (e.g. volatility targeting, Kelly) is not implemented.
+
+**Backtest never goes to cash on an empty signal**
+If no ticker passes the gates at a rebalance, the backtest keeps the previous holdings instead of selling them.
 
 ---
 
@@ -484,6 +650,9 @@ The engine ranks picks but does not size positions. Equal weighting is assumed. 
 | Minimum volume | 100,000 | Liquidity floor from original notebook |
 | Diversification threshold | 0.85 | Standard near-clone removal |
 | Volume scorer weight | 0.3 | Confirmation signal, not primary signal |
+| Backtest fill price | Close of the rebalance day | Same bar the signal was computed on |
+| Backtest fees / slippage | 0 | `fees_pct` exists in `Portfolio` but is not exposed |
+| Backtest share quantity | Whole shares, rounded down | Leftover cash stays uninvested |
 
 ---
 
