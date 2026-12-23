@@ -19,3 +19,6 @@ archive/
 
 # Notebooks checkpoints
 .ipynb_checkpoints/
+
+# No CSV files in git (data and results are rebuilt by the scripts)
+*.csv
