@@ -384,6 +384,35 @@ Backtest 2016-now (next-open fills, costs): Nifty ~10.9%/yr vs index ~12.4%
 caution). Weekly, bi-weekly and monthly checks perform about the same for this
 rule because the buffer, not the calendar, decides the trading.
 
+### Residual momentum, Nifty 500 (`research/resmom/`)
+
+Ranks stocks by the part of their past-year return (skipping the latest month) that their beta
+to the market does not explain, divided by how noisy that part was (Blitz, Huij & Martens).
+Built and tested on **point-in-time** index membership: `research/resmom/universe.py` rebuilds
+Nifty 50 / 100 / 500 membership from archived official NSE lists (`data/universe_history/`).
+
+| Parameter | Value |
+|---|---|
+| Universe | Nifty 500 members on that date |
+| Hold | top 15, at most 3 per industry |
+| Check / trade | every week / at the month turn (keep while rank <= 30) |
+| Early exit | rank > 60 or left the index |
+| Market filter | all cash while the Nifty 500 is below its 100-day average |
+| Costs assumed | 0.17%/side + Rs 10/order, Rs 50,000 account, whole shares |
+
+Settings were chosen on 2007–2020 only and tested once on 2021–2026: about 28.6%/yr with a worst
+drop of −20.5% (equal-weight Nifty 500 members: 18.1%). Most of that came from 2021 (+84%) and
+2023 (+64%); in 2024–2026 it beat the equal-weight index by only 0–5 points a year. On the Nifty
+50 and 100 it did not beat equal weight. Stocks with no price history (delisted, merged) are a
+bias that flatters the early years.
+
+```
+python -m research.resmom.data       # download prices for every past and present member
+python -m research.resmom.study grid # development-period grid (2007-2020)
+python -m research.resmom.live       # weekly: paper account + this week's orders
+python -m research.resmom.tracker    # Excel/Google Sheets tracker (needs openpyxl)
+```
+
 ---
 
 ## Backtesting
