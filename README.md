@@ -413,6 +413,11 @@ python -m research.resmom.live       # weekly: paper account + this week's order
 python -m research.resmom.tracker    # Excel/Google Sheets tracker (needs openpyxl)
 ```
 
+The chosen settings are frozen in `research/resmom/config.json`. The weekly GitHub Actions run
+(`.github/workflows/weekly_picks.yml`) downloads the index lists and prices, then writes this
+week's orders as `resmom_orders_<date>.md` on the `picks/weekly` branch. CSV files are never
+committed: run `python -m research.resmom.lists` to get the archived index lists locally.
+
 ---
 
 ## Backtesting
