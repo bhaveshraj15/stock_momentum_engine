@@ -1,6 +1,10 @@
 # Universe history (Nifty 50 point-in-time membership)
 
-Built 2026-12-23. Nothing here is committed yet.
+Built 2026-12-23.
+
+**CSV files are not kept in git.** `python -m research.resmom.lists` downloads the archived
+official index lists (`snapshots/`) and `symbolchange.csv`. `nifty50_changes.csv` was built by
+hand and cannot be downloaded: keep a backup of it.
 
 ## Files
 

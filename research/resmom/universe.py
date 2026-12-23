@@ -1,6 +1,6 @@
 """Point-in-time index membership for Nifty 50 / 100 / 500, rebuilt from archived lists.
 
-Sources (data/universe_history/):
+Sources (data/universe_history/; CSV files are not in git - run `python -m research.resmom.lists`):
   snapshots/{n100,next50,n500}_<wayback timestamp>.csv  official NSE constituent CSVs (Wayback Machine)
   nifty50_changes.csv + nifty50_members_2012-11-01.txt  exact Nifty 50 history (see README.md there)
   symbolchange.csv                                      NSE symbol renames (old -> new, effective date)
@@ -68,7 +68,13 @@ def snapshots(kind: str) -> dict:
 
 @lru_cache(None)
 def nifty50_exact() -> pd.DataFrame:
-    """Exact Nifty 50 membership, from the change log (2012-11 onward)."""
+    """Exact Nifty 50 membership, from the change log (2012-11 onward).
+
+    Empty when the hand-built change log is not on disk (it is not in git): Nifty 100 then
+    uses the Nifty 100 snapshots only, and members('n50') raises.
+    """
+    if not (UH / "nifty50_changes.csv").exists():
+        return {}
     base = set(current_symbol(x.replace(".NS", "")) for x in
                (UH / "nifty50_members_2012-11-01.txt").read_text().split())
     ch = pd.read_csv(UH / "nifty50_changes.csv", parse_dates=["effective_date"])
@@ -93,6 +99,8 @@ def members(index: str, d) -> frozenset:
     """Members of 'n50', 'n100' or 'n500' on date d (current symbols, no suffix)."""
     d = pd.Timestamp(d)
     if index == "n50":
+        if not nifty50_exact():
+            raise FileNotFoundError("data/universe_history/nifty50_changes.csv is needed for Nifty 50 membership")
         if d >= pd.Timestamp("2012-11-01"):
             return _asof(nifty50_exact(), d)[1]
         # before 2012-11: top of the Nifty 100 snapshot is not known -> use the 2012-11 list
@@ -102,7 +110,7 @@ def members(index: str, d) -> frozenset:
         nx = snapshots("next50")
         if nx and min(nx) <= d:
             k2, s2 = _asof(nx, d)
-            if k2 > k1 and d >= pd.Timestamp("2012-11-01"):
+            if k2 > k1 and d >= pd.Timestamp("2012-11-01") and nifty50_exact():
                 return frozenset(s2 | members("n50", d))
         return s1
     if index == "n500":
