@@ -25,6 +25,10 @@ on:
         description: 'Top N picks per universe'
         type: string
         default: '10'
+      resmom:
+        description: 'Run residual momentum (Nifty 500) paper orders'
+        type: boolean
+        default: true
 
 jobs:
   weekly-picks:
@@ -55,12 +59,14 @@ jobs:
             echo "dax40=true"        >> $GITHUB_OUTPUT
             echo "modes=returns,sharpe,sortino" >> $GITHUB_OUTPUT
             echo "top_n=10"          >> $GITHUB_OUTPUT
+            echo "resmom=true"       >> $GITHUB_OUTPUT
           else
             echo "nifty50=${{ inputs.nifty50 }}"   >> $GITHUB_OUTPUT
             echo "etf_india=${{ inputs.etf_india }}" >> $GITHUB_OUTPUT
             echo "dax40=${{ inputs.dax40 }}"       >> $GITHUB_OUTPUT
             echo "modes=${{ inputs.modes }}"       >> $GITHUB_OUTPUT
             echo "top_n=${{ inputs.top_n }}"       >> $GITHUB_OUTPUT
+            echo "resmom=${{ inputs.resmom }}"     >> $GITHUB_OUTPUT
           fi
 
       # ── Nifty 50 ────────────────────────────────────────────────────
@@ -119,6 +125,29 @@ jobs:
           for pf in config/portfolios/*.yaml; do
             echo "Picker — $pf"
             python weekly_picker.py --portfolio "$pf" --output-dir output/runs
+          done
+
+      # ── Residual momentum, Nifty 500: this week's paper orders ──────
+      # Archived index lists are cached between runs (CSV files are not in git);
+      # prices for every past and present member are downloaded fresh.
+      - name: Restore archived index lists
+        if: steps.inputs.outputs.resmom == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/universe_history/snapshots
+            data/universe_history/symbolchange.csv
+          key: resmom-lists-${{ github.run_id }}
+          restore-keys: resmom-lists-
+
+      - name: Run residual momentum
+        if: steps.inputs.outputs.resmom == 'true'
+        run: |
+          python -m research.resmom.lists
+          python -m research.resmom.live
+          mkdir -p output/runs
+          for f in output/resmom/paper/orders_*.md; do
+            cp "$f" "output/runs/resmom_$(basename "$f")"
           done
 
       # ── Generate markdown report ─────────────────────────────────────
