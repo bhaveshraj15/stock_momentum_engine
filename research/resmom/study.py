@@ -1,6 +1,6 @@
 """Which universe and settings for residual momentum? Honest point-in-time study.
 
-    python -m research.resmom.study grid      # dev-period grid (2007-2020; Nifty 50 from 2013)
+    python -m research.resmom.study grid [n50 n100 n500 etf dax]   # dev-period grid (2007-2020; Nifty 50 from 2013)
     python -m research.resmom.study holdout   # chosen configs, run once on 2021-now
 
 Choice rule (dev only): per universe, among configs whose dev worst drop is no deeper than
@@ -21,63 +21,39 @@ import numpy as np
 import pandas as pd
 
 from research.resmom.engine import Config, backtest, metrics, residual_scores, plain_scores
-from research.resmom.universe import ROOT, eligibility, snapshots
+from research.resmom import markets
+from research.resmom.markets import MARKETS, costs
+from research.resmom.universe import ROOT
 
 OUT = ROOT / "output" / "resmom"
-PRICES = ROOT / "data" / "master" / "resmom_prices.parquet"
+PRICES = markets.NIFTY_PRICES
 DEV_END, HOLD_START = "2020-12-31", "2021-01-01"
 MAX_DD = -0.35          # chosen config must have a dev worst drop no deeper than this
-START = {"n50": "2013-01-01", "n100": "2007-01-01", "n500": "2007-01-01"}
-INDEX = {"n50": "^NSEI", "n100": "^CNX100", "n500": "^CRSLDX"}
-
-_G = {}
-
-
-def industries() -> dict:
-    ind = {}
-    for kind in ("n500", "n100", "next50"):
-        for f in sorted((ROOT / "data/universe_history/snapshots").glob(f"{kind}_*.csv")):
-            df = pd.read_csv(f)
-            if "Industry" not in df.columns:
-                continue
-            from research.resmom.universe import current_symbol
-            for s, i in zip(df.Symbol.astype(str), df.Industry.astype(str)):
-                ind[current_symbol(s) + ".NS"] = i.strip().upper()
-    return ind
+START = {k: v["start"] for k, v in MARKETS.items()}
 
 
 def load(universe: str):
-    if universe in _G:
-        return _G[universe]
-    raw = pd.read_parquet(PRICES)
-    close, open_ = raw["Close"], raw["Open"]
-    stocks = [c for c in close.columns if not c.startswith("^")]
-    el = eligibility(universe, close.index, stocks)
-    el = el & close[stocks].notna()
-    keep = el.any()[lambda x: x].index
-    d = dict(close=close[keep], open=open_[keep], elig=el[keep],
-             index=close[INDEX[universe]] if INDEX[universe] in close else close["^NSEI"],
-             industry=industries())
-    d["score_residual"] = residual_scores(d["close"], d["elig"])[0]
-    d["score_plain"] = plain_scores(d["close"])
-    _G[universe] = d
-    return d
+    return markets.load(universe)
 
 
 def run_one(args):
     universe, cfg_d, start, end = args
     d = load(universe)
-    cfg = Config(**cfg_d)
+    cfg = Config(**{**costs(universe), **cfg_d})
     res = backtest(d["close"], d["open"], d["elig"], cfg, start=start, end=end,
                    score=d[f"score_{cfg.signal}"], mkt_index=d["index"], industry=d["industry"])
     m = metrics(res.nav, res.trades, res.invested)
     return {"universe": universe, **cfg_d, **m}, res.nav
 
 
-def grid():
+TOPS = {"etf": [2, 3, 4, 5], "dax": [4, 5, 8, 10]}
+
+
+def grid(universe: str = "n500"):
     g = []
-    for sig, top, buf, sma, cap in itertools.product(["residual", "plain"], [8, 10, 12, 15],
-                                                     [2, 3], [0, 100, 200], [0, 3]):
+    caps = [0, 3] if MARKETS[universe]["kind"] == "pit" else [0]
+    for sig, top, buf, sma, cap in itertools.product(["residual", "plain"], TOPS.get(universe, [8, 10, 12, 15]),
+                                                     [2, 3], [0, 100, 200], caps):
         g.append(dict(signal=sig, top_n=top, buffer=top * buf, exit_rank=top * 4, sma=sma, max_per_industry=cap))
     return g
 
@@ -106,13 +82,14 @@ def neighbours(df: pd.DataFrame, keys) -> pd.Series:
     return pd.Series(out, index=df.index)
 
 
-def do_grid():
+def do_grid(universes=("n50", "n100", "n500")):
     OUT.mkdir(parents=True, exist_ok=True)
-    jobs = [(u, c, START[u], DEV_END) for u in ("n50", "n100", "n500") for c in grid()]
+    tag = "_".join(universes)
+    jobs = [(u, c, START[u], DEV_END) for u in universes for c in grid(u)]
     with Pool(min(12, os.cpu_count() or 4)) as p:
         rows = [r for r, _ in p.imap_unordered(run_one, jobs, chunksize=4)]
     df = pd.DataFrame(rows)
-    df.to_csv(OUT / "dev_grid.csv", index=False)
+    df.to_csv(OUT / f"dev_grid_{tag}.csv", index=False)
     keys = ["signal", "top_n", "buffer", "sma", "max_per_industry"]
     pick = {}
     lines = []
@@ -140,8 +117,9 @@ def do_grid():
         lines.append(f"  CHOSEN: {pick[u]}")
     txt = "\n".join(lines)
     print(txt)
-    (OUT / "dev_report.txt").write_text(txt, encoding="utf-8")
-    (OUT / "chosen.json").write_text(json.dumps(pick, indent=1), encoding="utf-8")
+    (OUT / f"dev_report_{tag}.txt").write_text(txt, encoding="utf-8")
+    old = json.loads((OUT / "chosen.json").read_text()) if (OUT / "chosen.json").exists() else {}
+    (OUT / "chosen.json").write_text(json.dumps({**old, **pick}, indent=1), encoding="utf-8")
 
 
 def do_holdout():
@@ -167,4 +145,7 @@ def do_holdout():
 
 
 if __name__ == "__main__":
-    {"grid": do_grid, "holdout": do_holdout}[sys.argv[1]]()
+    if sys.argv[1] == "grid":
+        do_grid(tuple(sys.argv[2:]) or ("n50", "n100", "n500"))
+    else:
+        do_holdout()
