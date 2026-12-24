@@ -71,7 +71,7 @@ def nifty50_exact() -> pd.DataFrame:
     """Exact Nifty 50 membership, from the change log (2012-11 onward).
 
     Empty when the hand-built change log is not on disk (it is not in git): Nifty 100 then
-    uses the Nifty 100 snapshots only, and members('n50') raises.
+    uses the Nifty 100 snapshots only, and members('n50') is Nifty 100 minus Next 50.
     """
     if not (UH / "nifty50_changes.csv").exists():
         return {}
@@ -100,7 +100,13 @@ def members(index: str, d) -> frozenset:
     d = pd.Timestamp(d)
     if index == "n50":
         if not nifty50_exact():
-            raise FileNotFoundError("data/universe_history/nifty50_changes.csv is needed for Nifty 50 membership")
+            # change log not on disk (e.g. on CI): Nifty 50 = Nifty 100 minus Nifty Next 50,
+            # from the archived lists in force on that date (exact for today's list)
+            nx = snapshots("next50")
+            if not nx:
+                raise FileNotFoundError("Nifty 50 membership needs nifty50_changes.csv or the "
+                                        "next50 snapshots (python -m research.resmom.lists)")
+            return frozenset(_asof(snapshots("n100"), d)[1] - _asof(nx, d)[1])
         if d >= pd.Timestamp("2012-11-01"):
             return _asof(nifty50_exact(), d)[1]
         # before 2012-11: top of the Nifty 100 snapshot is not known -> use the 2012-11 list
