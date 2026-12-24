@@ -1,11 +1,13 @@
 {
- "_note": "Frozen 2026-12-23. Chosen on 2007-2020 data only (research/resmom/study.py), tested once on 2021-2026. Do not retune on later data.",
- "universe": "n500",
+ "_note": "Frozen 2026-12-24. Each market's settings were chosen on 2007-2020 data only (Nifty 50: 2013-2020) by research/resmom/study.py, then tested once on 2021-2026. Do not retune on later data.",
+ "default": "n500",
  "start": "2026-12-24",
- "signal": "residual",
- "top_n": 15,
- "buffer": 30,
- "sma": 100,
- "max_per_industry": 3,
- "exit_rank": 60
+ "markets": {
+  "n500": {"signal": "residual", "top_n": 15, "buffer": 30, "sma": 100, "max_per_industry": 3, "exit_rank": 60},
+  "n100": {"signal": "residual", "top_n": 10, "buffer": 20, "sma": 100, "max_per_industry": 3, "exit_rank": 40},
+  "n50": {"signal": "residual", "top_n": 15, "buffer": 30, "sma": 0, "max_per_industry": 3, "exit_rank": 60},
+  "etf": {"signal": "residual", "top_n": 5, "buffer": 10, "sma": 200, "max_per_industry": 0, "exit_rank": 20},
+  "dax": {"signal": "residual", "top_n": 5, "buffer": 10, "sma": 200, "max_per_industry": 0, "exit_rank": 20,
+          "_warning": "Weak in the 2007-2020 test: most settings trailed an equal-weight DAX basket."}
+ }
 }

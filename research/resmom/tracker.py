@@ -41,7 +41,7 @@ DATE = 'dd-mmm-yyyy'
 
 
 def latest_orders():
-    fs = sorted((S.OUT / "paper").glob("orders_*.md"))
+    fs = sorted((S.OUT / "paper" / "n500").glob("orders_*.md"))
     if not fs:
         return pd.DataFrame(columns=["order", "stock", "shares", "price", "value", "industry"]), ""
     txt = fs[-1].read_text(encoding="utf-8")
@@ -289,7 +289,7 @@ def build():
         "leaves the Nifty 500, or the market filter switches to cash (and refills empty slots).",
         "",
         "Every weekend (after Friday's close):",
-        "  1. python -m research.resmom.live   -> writes this week's orders (output/resmom/paper/orders_<date>.md)",
+        "  1. python -m research.resmom.live   -> writes this week's orders (output/resmom/paper/n500/orders_<date>.md)",
         "  2. python -m research.resmom.tracker -> rebuilds this workbook's Orders sheet (or copy the orders by hand)",
         "  3. Monday open: place the orders. Copy buys into Holdings, sells into Closed (with the reason).",
         "  4. Log Friday's Holdings value and Cash in NAV.",
