@@ -75,6 +75,7 @@ class Config:
     fixed: float = 10.0             # per order
     cash_rate: float = 0.06
     price_buffer: float = 0.01      # size buys as if the open is 1% above the close
+    whole: bool = True              # whole shares (False = fractional, e.g. Trade Republic)
 
 
 @dataclass
@@ -156,7 +157,8 @@ def backtest(close: pd.DataFrame, open_: pd.DataFrame, elig: pd.DataFrame, cfg: 
                     p = O[r, i]
                     if not np.isfinite(p):
                         continue
-                    q = np.floor((budget - cfg.fixed) / (1 + cfg.pct) / p)
+                    q = (budget - cfg.fixed) / (1 + cfg.pct) / p
+                    q = np.floor(q) if cfg.whole else q
                     if q <= 0:
                         continue
                     v = q * p
@@ -208,7 +210,7 @@ def backtest(close: pd.DataFrame, open_: pd.DataFrame, elig: pd.DataFrame, cfg: 
                         break
                     if i in keep:
                         continue
-                    if C[r, i] * (1 + cfg.price_buffer) * (1 + cfg.pct) + cfg.fixed > per:
+                    if cfg.whole and C[r, i] * (1 + cfg.price_buffer) * (1 + cfg.pct) + cfg.fixed > per:
                         continue                                 # one share costs more than a slot
                     if cfg.max_per_industry and cnt.get(ind[i], 0) >= cfg.max_per_industry:
                         continue
