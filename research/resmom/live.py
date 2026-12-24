@@ -43,7 +43,8 @@ def config_for(market: str) -> Config:
 def refresh_all(todo):
     kinds = {}
     for m in todo:                          # Nifty 50/100/500 share one price file
-        kinds.setdefault(M.MARKETS[m]["kind"], m)
+        k = M.info(m)["kind"]
+        kinds.setdefault("pit" if k == "pit" else m, m)
     for m in kinds.values():
         M.refresh(m)
 

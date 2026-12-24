@@ -1,8 +1,11 @@
 """This week's residual momentum ranking, without any portfolio or orders.
 
     python -m research.resmom.rank                    # Nifty 500 (default)
-    python -m research.resmom.rank --universe etf     # n50, n100, n500, etf, dax or all
+    python -m research.resmom.rank --universe etf     # any market below, or all
     python -m research.resmom.rank --no-refresh       # use the prices already on disk
+
+Markets: n500 n100 n50 etf dax, and mdax eurostoxx50 sp500 nasdaq100 nikkei225 (ranking only:
+today's members, settings not backtested there).
 
 Writes output/resmom/ranking/<market>/ranking_<date>.md: every eligible member ranked by score
 (down to the sell-rank of the frozen settings), plus whether the market filter says invest.
@@ -16,14 +19,18 @@ import pandas as pd
 
 from research.resmom import markets as M
 from research.resmom import study as S
-from research.resmom.live import CHOICES, CONFIG, DEFAULT, config_for, etf_prices, refresh_all
+from research.resmom.engine import Config
+from research.resmom.live import CHOICES as TESTED
+from research.resmom.live import CONFIG, DEFAULT, config_for, etf_prices, refresh_all
 
 OUT = S.OUT / "ranking"
+CHOICES = TESTED + list(M.RANK_ONLY)
+RANK_ONLY_SMA, RANK_ONLY_SHOW = 100, 60     # the Nifty 500 filter, shown for information
 
 
 def ranking(market: str) -> tuple[pd.DataFrame, dict]:
     """Ranked table and market-filter status at the latest full close."""
-    cfg = config_for(market)
+    cfg = config_for(market) if market in TESTED else Config(sma=RANK_ONLY_SMA)
     d = M.load(market)
     close = d["close"]
     r = len(close.index) - 1
@@ -33,10 +40,15 @@ def ranking(market: str) -> tuple[pd.DataFrame, dict]:
     s = sc[ok].sort_values(ascending=False)
     px = close.iloc[r]
     ret = close.iloc[r] / close.iloc[max(r - 252, 0)] - 1
-    emap = M.etf_map() if M.MARKETS[market]["kind"] == "etf" else {}
+    emap = M.etf_map() if M.info(market)["kind"] == "etf" else {}
+    names = d.get("names", {})
+
+    def label(t):
+        return f"{emap[t]} ({t})" if emap else f"{t} ({names[t]})" if t in names else t
+
     df = pd.DataFrame({
         "rank": np.arange(1, len(s) + 1),
-        "name": [f"{emap[t]} ({t})" if emap else t for t in s.index],
+        "name": [label(t) for t in s.index],
         "score": s.values,
         "1y return": ret[s.index].values,
         "price": px[s.index].values,
@@ -44,7 +56,7 @@ def ranking(market: str) -> tuple[pd.DataFrame, dict]:
         "ticker": list(s.index),
     })
     idx = d["index"].reindex(close.index).ffill()
-    status = {"date": close.index[-1], "sma": cfg.sma}
+    status = {"date": close.index[-1], "sma": cfg.sma, "index_date": d["index"].last_valid_index()}
     if cfg.sma:
         avg = idx.rolling(cfg.sma).mean().iloc[-1]
         status.update(level=float(idx.iloc[-1]), avg=float(avg), invest=bool(idx.iloc[-1] > avg))
@@ -52,9 +64,9 @@ def ranking(market: str) -> tuple[pd.DataFrame, dict]:
 
 
 def write(market: str) -> str:
-    info, c = M.MARKETS[market], CONFIG["markets"][market]
+    info, c = M.info(market), CONFIG["markets"].get(market)
     df, st = ranking(market)
-    show = df.head(max(c["exit_rank"], c["top_n"])).copy()
+    show = df.head(max(c["exit_rank"], c["top_n"]) if c else RANK_ONLY_SHOW).copy()
     etf = info["kind"] == "etf"
     if etf:                                 # index-only sleeves have rescaled prices: show the real ETF
         real = etf_prices(list(show["ticker"]))
@@ -66,14 +78,18 @@ def write(market: str) -> str:
                 f"average {st['avg']:,.2f}.")
     else:
         filt = "Market filter: none for this market (always invested)."
-    lines = [f"# Residual momentum ranking ({info['name']}) - close of {st['date'].date()}", "", filt, "",
-             f"How the backtest used it: hold the top {c['top_n']}"
+    use = (f"How the backtest used it: hold the top {c['top_n']}"
              + (f" (at most {c['max_per_industry']} per industry)" if c["max_per_industry"] else "")
              + f"; at the month turn keep a holding while it ranks <= {c['buffer']}; sell any week it "
-               f"ranks > {c['exit_rank']} or leaves the index.", ""]
-    if "_warning" in c:
+               f"ranks > {c['exit_rank']} or leaves the index.") if c else (
+        "Ranking only: this market was not backtested, so the filter (the Nifty 500 setting) and any "
+        "cut-off are untested here. Members are today's list.")
+    lines = [f"# Residual momentum ranking ({info['name']}) - close of {st['date'].date()}", "", filt, "", use, ""]
+    if info["index"] and st["index_date"] != st["date"]:
+        lines += [f"**WARNING: last {info['name']} index price is {st['index_date'].date()}: check the filter.**", ""]
+    if c and "_warning" in c:
         lines += [f"**NOTE: {c['_warning']}**", ""]
-    lines += ["| rank | " + ("ETF (sleeve)" if etf else "stock") + " | score | 1y return | price | industry |",
+    lines += ["| rank | " + ("ETF (sleeve)" if etf else "stock") + " | score | 1y return | price (" + info["ccy"] + ") | industry |",
               "|---:|---|---:|---:|---:|---|"]
     for row in show.itertuples(index=False):
         lines.append(f"| {row.rank} | {row.name} | {row.score:.2f} | {row[3]:+.1%} | {row.price:,.2f} | "
