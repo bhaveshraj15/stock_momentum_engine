@@ -6,7 +6,7 @@
 Choice rule (dev only): per universe, among configs whose dev worst drop is no deeper than
 MAX_DD, the one whose neighbourhood (configs differing in one setting) has the best median
 robust score; ties -> fewer trades.
-Baselines: equal-weight of the index members (monthly, no costs) and the index itself.
+Baselines: equal-weight of the index members (rebalanced daily, no costs or filter) and the index itself.
 Output: output/resmom/
 """
 from __future__ import annotations

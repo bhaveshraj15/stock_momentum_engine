@@ -395,12 +395,13 @@ Nifty 50 / 100 / 500 membership from archived official NSE lists (`data/universe
 |---|---|
 | Universe | Nifty 500 members on that date |
 | Hold | top 15, at most 3 per industry |
-| Check / trade | every week / at the month turn (keep while rank <= 30) |
+| Check / trade | every week / when the month's last trading day also ends the week, about 5 times a year (keep while rank <= 30) |
 | Early exit | rank > 60 or left the index |
 | Market filter | all cash while the Nifty 500 is below its 100-day average |
 | Costs assumed | 0.17%/side + Rs 10/order, Rs 50,000 account, whole shares |
 
-Settings were chosen on 2007–2020 only and tested once on 2021–2026: about 28.6%/yr with a worst
+Settings were chosen on 2007–2020 only, then checked on 2021–2026 (an 8-stock version was also
+run on that period): about 28.6%/yr with a worst
 drop of −20.5% (equal-weight Nifty 500 members: 18.1%). Most of that came from 2021 (+84%) and
 2023 (+64%); in 2024–2026 it beat the equal-weight index by only 0–5 points a year. On the Nifty
 50 and 100 it did not beat equal weight. Stocks with no price history (delisted, merged) are a

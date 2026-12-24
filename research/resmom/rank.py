@@ -80,7 +80,8 @@ def write(market: str) -> str:
         filt = "Market filter: none for this market (always invested)."
     use = (f"How the backtest used it: hold the top {c['top_n']}"
              + (f" (at most {c['max_per_industry']} per industry)" if c["max_per_industry"] else "")
-             + f"; at the month turn keep a holding while it ranks <= {c['buffer']}; sell any week it "
+             + f"; when the month's last trading day also ends the week, keep a holding only while it "
+               f"ranks <= {c['buffer']}; sell any week it "
                f"ranks > {c['exit_rank']} or leaves the index.") if c else (
         "Ranking only: this market was not backtested, so the filter (the Nifty 500 setting) and any "
         "cut-off are untested here. Members are today's list.")
