@@ -406,17 +406,33 @@ drop of −20.5% (equal-weight Nifty 500 members: 18.1%). Most of that came from
 50 and 100 it did not beat equal weight. Stocks with no price history (delisted, merged) are a
 bias that flatters the early years.
 
+The same strategy can also run on other markets. Each market's settings were chosen on 2007–2020
+only (Nifty 50: 2013–2020) and checked once on 2021–2026 (`research/resmom/config.json`):
+
+| Market | Account | Hold | Market filter | 2007–20 CAGR / worst drop | 2021–26 CAGR / worst drop | 2021–26 equal weight |
+|---|---|---|---|---|---|---|
+| `n500` Nifty 500 (default) | Rs 50,000 | 15 | 100-day | 25.0% / −28.9% | 28.6% / −20.5% | 18.2% |
+| `n100` Nifty 100 | Rs 50,000 | 10 | 100-day | 17.9% / −24.1% | 10.4% / −15.6% | 15.8% |
+| `n50` Nifty 50 | Rs 50,000 | 15 | none | 15.3% / −33.5% | 15.1% / −24.7% | 16.4% |
+| `etf` India-listed ETFs | Rs 50,000 | 5 | 200-day | 13.3% / −14.6% | 13.6% / −14.5% | 18.0% |
+| `dax` DAX 40 | EUR 500, fractional shares | 5 | 200-day | 4.5% / −30.9% | 17.9% / −18.6% | 13.3% |
+
+Only the Nifty 500 beat its equal-weight basket in both periods; the others are there to compare.
+The DAX list is today's members (survivor-biased). ETF signals use each asset class's long
+history; orders name the ETF to buy and are sized on its real price.
+
 ```
-python -m research.resmom.data       # download prices for every past and present member
-python -m research.resmom.study grid # development-period grid (2007-2020)
-python -m research.resmom.live       # weekly: paper account + this week's orders
-python -m research.resmom.tracker    # Excel/Google Sheets tracker (needs openpyxl)
+python -m research.resmom.lists                    # archived NSE index lists (not in git)
+python -m research.resmom.data                     # download prices for every past and present member
+python -m research.resmom.study grid n500          # development-period grid (2007-2020)
+python -m research.resmom.live                     # weekly: Nifty 500 paper account + this week's orders
+python -m research.resmom.live --universe etf      # n50, n100, n500, etf, dax or all
+python -m research.resmom.tracker                  # Excel/Google Sheets tracker, Nifty 500 (needs openpyxl)
 ```
 
-The chosen settings are frozen in `research/resmom/config.json`. The weekly GitHub Actions run
-(`.github/workflows/weekly_picks.yml`) downloads the index lists and prices, then writes this
-week's orders as `resmom_orders_<date>.md` on the `picks/weekly` branch. CSV files are never
-committed: run `python -m research.resmom.lists` to get the archived index lists locally.
+Paper accounts live in `output/resmom/paper/<market>/`. The weekly GitHub Actions run
+(`.github/workflows/weekly_picks.yml`) writes this week's orders as
+`resmom_<market>_orders_<date>.md` on the `picks/weekly` branch. CSV files are never committed.
 
 ---
 
@@ -615,37 +631,18 @@ output/backtests/
 
 ## Weekly Automation
 
-The engine runs automatically every Sunday at 5:00pm IST via GitHub Actions, producing picks for Monday morning.
-
-### What Runs
-
-- 3 universes × 3 modes = 9 pipeline runs
-- Top 10 picks per run
-- Cache deleted after all runs (fresh fetch next week)
-- Results committed to `picks/weekly` branch (main stays clean)
-
-### Output on `picks/weekly`
-
-```
-output/runs/
-  nifty_50_20260427_returns.csv
-  nifty_50_20260427_sharpe.csv
-  nifty_50_20260427_sortino.csv
-  etf_india_2026_20260427_returns.csv
-  ...
-  picks_20260427.md        ← full report, all universes
-```
+Every Sunday at 5:00pm IST GitHub Actions runs residual momentum on the Nifty 500 and commits
+next week's orders to the `picks/weekly` branch (main stays clean). It downloads the archived
+NSE index lists (cached between runs) and fresh prices; no CSV files are committed.
 
 ### Manual Trigger
 
-Go to **Actions** → **Weekly Momentum Picks** → **Run workflow**. You can select:
-- Which universes to run
-- Which modes to run
-- How many top picks
+Go to **Actions** → **Weekly Residual Momentum Orders** → **Run workflow** and pick the market:
+`n500` (default), `n100`, `n50`, `etf`, `dax` or `all`.
 
-### Viewing Picks
+### Viewing Orders
 
-Switch to the `picks/weekly` branch on GitHub and open `picks_YYYYMMDD.md` for the full report.
+Switch to the `picks/weekly` branch and open `output/runs/resmom_<market>_orders_YYYYMMDD.md`.
 
 ---
 
