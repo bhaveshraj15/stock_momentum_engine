@@ -10,7 +10,9 @@ Signal (Blitz, Huij & Martens 2011, daily-data version)
 Portfolio (checked every week, traded at the month turn)
   - candidates: index members on that day with >= beta_days*0.6 of history, finite score,
     and one share affordable within one slot (small account)
-  - month turn: hold the top `top_n` by score; a holding is kept while rank <= `buffer`
+  - month turn: hold the top `top_n` by score; a holding is kept while rank <= `buffer`.
+    It happens only when the month's last trading day also ends the trading week (about 5
+    times a year): this is the rule all reported results used
   - other weeks: sell a holding only if it left the index or rank > `exit_rank`, and
     fill any empty slot (after a sale, or when the market filter turns back on)
   - optional market filter: if the market index is below its `sma`-day average on the
@@ -94,16 +96,24 @@ def week_ends(idx: pd.DatetimeIndex) -> np.ndarray:
     return s.groupby([k.year.values, k.week.values]).max().sort_values().to_numpy()
 
 
-def month_ends(idx: pd.DatetimeIndex) -> set:
+def month_ends(idx: pd.DatetimeIndex, last_is_month_end: bool | None = None) -> set:
+    """Rows that are the last trading day of their month. The newest row only counts if the month
+    is really over: the next weekday is in another month, or `last_is_month_end` says so (for a
+    month whose remaining weekdays are all exchange holidays, which prices alone cannot show)."""
     s = pd.Series(np.arange(len(idx)), index=idx)
-    return set(s.groupby(idx.to_period("M")).max().to_numpy())
+    out = set(s.groupby(idx.to_period("M")).max().to_numpy())
+    if last_is_month_end is None:
+        last_is_month_end = (idx[-1] + pd.offsets.BDay(1)).month != idx[-1].month
+    if not last_is_month_end:
+        out.discard(len(idx) - 1)
+    return out
 
 
 # --------------------------------------------------------------------------- backtest
 def backtest(close: pd.DataFrame, open_: pd.DataFrame, elig: pd.DataFrame, cfg: Config,
              start="2006-01-01", end=None, score: pd.DataFrame | None = None,
              mkt_index: pd.Series | None = None, industry: dict | None = None,
-             first_trade_now: bool = False) -> Result:
+             first_trade_now: bool = False, last_is_month_end: bool | None = None) -> Result:
     idx = close.index
     cols = list(close.columns)
     if score is None:
@@ -128,7 +138,7 @@ def backtest(close: pd.DataFrame, open_: pd.DataFrame, elig: pd.DataFrame, cfg: 
     s = int(idx.searchsorted(pd.Timestamp(start)))
     e = len(idx) - 1 if end is None else int(idx.searchsorted(pd.Timestamp(end), side="right")) - 1
     weeks = [w for w in week_ends(idx) if s <= w <= e]
-    months = month_ends(idx)
+    months = month_ends(idx, last_is_month_end)
     if first_trade_now:
         months = months | {weeks[0]} if weeks else months
     dcash = (1 + cfg.cash_rate) ** (1 / 252) - 1

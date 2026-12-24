@@ -46,3 +46,33 @@ def test_missing_last_close_is_not_a_sale():
     last_day = res.trades[res.trades.date == c.index[-1]]
     assert held not in set(last_day.asset)
     assert held in res.holdings
+
+
+def test_newest_row_is_a_month_end_only_when_the_month_is_over():
+    from research.resmom.engine import month_ends
+    ends = lambda a, b, **k: month_ends(pd.bdate_range(a, b), **k)
+    n = lambda a, b: len(pd.bdate_range(a, b)) - 1
+    assert n("2027-01-01", "2027-01-15") not in ends("2027-01-01", "2027-01-15")
+    assert n("2027-01-01", "2027-01-29") in ends("2027-01-01", "2027-01-29")      # Fri, next is Mon 1 Feb
+    assert n("2025-03-03", "2025-03-28") not in ends("2025-03-03", "2025-03-28")
+    assert n("2025-03-03", "2025-03-28") in ends("2025-03-03", "2025-03-28", last_is_month_end=True)
+
+
+def test_weekly_orders_match_the_backtest():
+    """Orders decided on data up to a week end must be the trades the full backtest makes next."""
+    d = S.load("n100")
+    idx = d["close"].index
+    cfg = Config(top_n=10, buffer=20, exit_rank=40, sma=100, max_per_industry=3)
+
+    def go(n, **k):
+        return backtest(d["close"][:n], d["open"][:n], d["elig"][:n], cfg, start="2018-01-01",
+                        score=d["score_residual"][:n], mkt_index=d["index"][:n], industry=d["industry"], **k)
+    from research.resmom.engine import month_ends, week_ends
+    full = go(len(idx)).trades
+    true_ends = month_ends(idx)
+    weeks = [r for r in week_ends(idx) if pd.Timestamp("2019-01-01") <= idx[r] < pd.Timestamp("2019-07-01")]
+    for r in weeks:
+        sells, buys = go(r + 1, last_is_month_end=r in true_ends).pending
+        t = full[full.date == idx[r + 1]]
+        assert set(sells) == set(t.asset[t.qty < 0]), idx[r]
+        assert set(t.asset[t.qty > 0]) <= set(buys), idx[r]

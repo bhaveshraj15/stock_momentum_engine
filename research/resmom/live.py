@@ -53,15 +53,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--universe", default=DEFAULT, choices=CHOICES + ["all"])
     ap.add_argument("--no-refresh", action="store_true")
+    ap.add_argument("--month-end", action="store_true",
+                    help="the exchange is closed for the rest of this month (see the note in the orders)")
     a = ap.parse_args()
     todo = CHOICES if a.universe == "all" else [a.universe]
     if not a.no_refresh:
         refresh_all(todo)
     for m in todo:
-        run(m)
+        run(m, True if a.month_end else None)
 
 
-def run(market: str):
+def calendar_notes(last: pd.Timestamp, month_end: bool | None) -> list:
+    """Warn when the prices alone cannot show whether the week or the month is over."""
+    notes = []
+    if last.dayofweek < 4:
+        notes.append(f"CHECK: the latest prices are from {last:%A %d %b}. If the exchange still trades (or traded) "
+                     "later that week, these orders are not final: run again after the week's last close.")
+    rest = pd.bdate_range(last + pd.Timedelta(days=1), last + pd.offsets.MonthEnd(0))
+    if month_end is None and 0 < len(rest) <= 3:
+        notes.append(f"CHECK: if the exchange is closed on every remaining weekday of the month "
+                     f"({', '.join(f'{x:%d %b}' for x in rest)}), run again with --month-end.")
+    return notes
+
+
+def run(market: str, month_end: bool | None = None):
     info = M.MARKETS[market]
     cfg = config_for(market)
     out = paper_dir(market)
@@ -75,6 +90,8 @@ def run(market: str):
         if li != last:
             notes.append(f"WARNING: {info['name']} index ({info['index']}) last price {li.date()} but prices "
                          f"go to {last.date()}: the market filter uses a stale value - check before trading.")
+    if pd.Timestamp(START) <= last:
+        notes += calendar_notes(last, month_end)
     if "_warning" in CONFIG["markets"][market]:
         notes.append("NOTE: " + CONFIG["markets"][market]["_warning"])
     if pd.Timestamp(START) > last:
@@ -85,7 +102,8 @@ def run(market: str):
         nav_now = cfg.capital
     else:
         res = backtest(close, d["open"], d["elig"], cfg, start=START, score=d["score_residual"],
-                       mkt_index=d["index"], industry=d["industry"], first_trade_now=True)
+                       mkt_index=d["index"], industry=d["industry"], first_trade_now=True,
+                       last_is_month_end=month_end)
         append_ledger(res, out)
         title = f"orders for the next open after {last.date()}"
         cash, holdings = res.cash, res.holdings
@@ -186,7 +204,8 @@ def write_orders(market, title, d, cfg, last, cash, holdings, sells, buys, nav_n
             f"{cfg.sma}-day average" if cfg.sma else "no market filter")
     lines = [f"# Residual momentum ({info['name']}) - {title}", "",
              f"Account value {cur} {nav_now:,.2f}; cash {cur} {cash:,.2f}. "
-             f"Rules: top {cfg.top_n}, keep while rank <= {cfg.buffer} at the month turn, "
+             f"Rules: top {cfg.top_n}, keep while rank <= {cfg.buffer} at the month turn (only when the month's last "
+             f"trading day also ends the week), "
              f"sell mid-month if rank > {cfg.exit_rank}, {filt}"
              + (f", max {cfg.max_per_industry} per industry." if cfg.max_per_industry else "."), ""]
     for n in notes:
