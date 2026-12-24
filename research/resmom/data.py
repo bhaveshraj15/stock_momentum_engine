@@ -48,6 +48,17 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
     return pd.concat({"Open": o, "Close": c, "Volume": raw["Volume"]}, axis=1)
 
 
+def drop_unfinished(raw: pd.DataFrame) -> pd.DataFrame:
+    """Drop days without a final close (a run during market hours, or Yahoo not yet updated):
+    fewer than half as many closes as the median of the previous 20 days."""
+    n = raw["Close"].notna().sum(axis=1)
+    ref = n.rolling(20, min_periods=5).median().shift(1)
+    partial = n < 0.5 * ref
+    if partial.any():
+        print("dropping unfinished days:", [str(d.date()) for d in n.index[partial]])
+    return raw[~partial]
+
+
 def build():
     syms = sorted(all_symbols())
     tick = [s + ".NS" for s in syms]
@@ -55,16 +66,10 @@ def build():
     raw = download(tick + BENCH)
     raw = raw.loc[:, ~raw.columns.duplicated()]
     raw = raw.dropna(how="all")
-    # drop days without a final close (a run during market hours, or Yahoo not yet updated):
-    # fewer than half as many closes as the median of the previous 20 days
-    n = raw["Close"].notna().sum(axis=1)
-    ref = n.rolling(20, min_periods=5).median().shift(1)
-    partial = n < 0.5 * ref
-    if partial.any():
-        print("dropping unfinished days:", [str(d.date()) for d in n.index[partial]])
-    raw = raw[~partial]
+    raw = drop_unfinished(raw)
     have = raw["Close"].notna().sum()
     missing = [t for t in tick if have.get(t, 0) < 20]
+    OUT.parent.mkdir(parents=True, exist_ok=True)  # data/master is gitignored, so absent on CI
     pd.Series(missing, name="ticker").to_csv(MISS, index=False)
     keep = [t for t in tick + BENCH if t not in missing]
     raw = pd.concat({f: raw[f].reindex(columns=keep) for f in ("Open", "Close", "Volume")}, axis=1)
