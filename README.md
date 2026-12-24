@@ -425,14 +425,15 @@ history; orders name the ETF to buy and are sized on its real price.
 python -m research.resmom.lists                    # archived NSE index lists (not in git)
 python -m research.resmom.data                     # download prices for every past and present member
 python -m research.resmom.study grid n500          # development-period grid (2007-2020)
-python -m research.resmom.live                     # weekly: Nifty 500 paper account + this week's orders
-python -m research.resmom.live --universe etf      # n50, n100, n500, etf, dax or all
+python -m research.resmom.rank                     # weekly: Nifty 500 ranking only, no portfolio
+python -m research.resmom.rank --universe etf      # n50, n100, n500, etf, dax or all
+python -m research.resmom.live                     # optional: paper account + orders (same --universe choices)
 python -m research.resmom.tracker                  # Excel/Google Sheets tracker, Nifty 500 (needs openpyxl)
 ```
 
 Paper accounts live in `output/resmom/paper/<market>/`. The weekly GitHub Actions run
-(`.github/workflows/weekly_picks.yml`) writes this week's orders as
-`resmom_<market>_orders_<date>.md` on the `picks/weekly` branch. CSV files are never committed.
+(`.github/workflows/weekly_picks.yml`) writes only the ranking, as
+`resmom_<market>_ranking_<date>.md` on the `picks/weekly` branch. CSV files are never committed.
 
 ---
 
@@ -631,18 +632,18 @@ output/backtests/
 
 ## Weekly Automation
 
-Every Sunday at 5:00pm IST GitHub Actions runs residual momentum on the Nifty 500 and commits
-next week's orders to the `picks/weekly` branch (main stays clean). It downloads the archived
+Every Sunday at 5:00pm IST GitHub Actions ranks the Nifty 500 by residual momentum and commits
+the ranking (no portfolio or orders) to the `picks/weekly` branch (main stays clean). It downloads the archived
 NSE index lists (cached between runs) and fresh prices; no CSV files are committed.
 
 ### Manual Trigger
 
-Go to **Actions** → **Weekly Residual Momentum Orders** → **Run workflow** and pick the market:
+Go to **Actions** → **Weekly Residual Momentum Ranking** → **Run workflow** and pick the market:
 `n500` (default), `n100`, `n50`, `etf`, `dax` or `all`.
 
-### Viewing Orders
+### Viewing the Ranking
 
-Switch to the `picks/weekly` branch and open `output/runs/resmom_<market>_orders_YYYYMMDD.md`.
+Switch to the `picks/weekly` branch and open `output/runs/resmom_<market>_ranking_YYYYMMDD.md`.
 
 ---
 
