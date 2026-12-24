@@ -1,37 +1,24 @@
-name: Weekly Momentum Picks
+name: Weekly Residual Momentum Orders
 
 on:
   schedule:
-    - cron: '30 11 * * 0'   # Sunday 11:30 UTC = 5:00pm IST
+    - cron: '30 11 * * 0'   # Sunday 11:30 UTC = 5:00pm IST (Nifty 500)
   workflow_dispatch:
     inputs:
-      nifty50:
-        description: 'Run Nifty 50'
-        type: boolean
-        default: true
-      etf_india:
-        description: 'Run ETF India 2026'
-        type: boolean
-        default: true
-      dax40:
-        description: 'Run DAX 40'
-        type: boolean
-        default: true
-      modes:
-        description: 'Modes (comma-separated: returns,sharpe,sortino)'
-        type: string
-        default: 'returns,sharpe,sortino'
-      top_n:
-        description: 'Top N picks per universe'
-        type: string
-        default: '10'
-      resmom:
-        description: 'Run residual momentum (Nifty 500) paper orders'
-        type: boolean
-        default: true
+      universe:
+        description: 'Market'
+        type: choice
+        default: n500
+        options:
+          - n500    # Nifty 500
+          - n100    # Nifty 100
+          - n50     # Nifty 50
+          - etf     # India-listed ETFs
+          - dax     # DAX 40 (EUR 500, fractional shares)
+          - all
 
 jobs:
-  weekly-picks:
+  weekly-orders:
     runs-on: ubuntu-latest
 
     steps:
@@ -49,89 +36,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # ── Resolve inputs (scheduled runs use all defaults) ────────────
-      - name: Resolve inputs
+      # Scheduled runs use Nifty 500; manual runs use the chosen market
+      - name: Resolve market
         id: inputs
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            echo "nifty50=true"      >> $GITHUB_OUTPUT
-            echo "etf_india=true"    >> $GITHUB_OUTPUT
-            echo "dax40=true"        >> $GITHUB_OUTPUT
-            echo "modes=returns,sharpe,sortino" >> $GITHUB_OUTPUT
-            echo "top_n=10"          >> $GITHUB_OUTPUT
-            echo "resmom=true"       >> $GITHUB_OUTPUT
-          else
-            echo "nifty50=${{ inputs.nifty50 }}"   >> $GITHUB_OUTPUT
-            echo "etf_india=${{ inputs.etf_india }}" >> $GITHUB_OUTPUT
-            echo "dax40=${{ inputs.dax40 }}"       >> $GITHUB_OUTPUT
-            echo "modes=${{ inputs.modes }}"       >> $GITHUB_OUTPUT
-            echo "top_n=${{ inputs.top_n }}"       >> $GITHUB_OUTPUT
-            echo "resmom=${{ inputs.resmom }}"     >> $GITHUB_OUTPUT
-          fi
+        run: echo "universe=${{ inputs.universe || 'n500' }}" >> $GITHUB_OUTPUT
 
-      # ── Nifty 50 ────────────────────────────────────────────────────
-      - name: Run Nifty 50
-        if: steps.inputs.outputs.nifty50 == 'true'
-        run: |
-          IFS=',' read -ra MODES <<< "${{ steps.inputs.outputs.modes }}"
-          for mode in "${MODES[@]}"; do
-            mode=$(echo "$mode" | xargs)
-            echo "Running Nifty 50 — $mode"
-            python pipeline.py \
-              --universe config/universes/nifty50.yaml \
-              --mode "$mode" \
-              --top-n ${{ steps.inputs.outputs.top_n }} \
-              --passing-only \
-              --output csv
-          done
-
-      # ── ETF India 2026 ──────────────────────────────────────────────
-      - name: Run ETF India 2026
-        if: steps.inputs.outputs.etf_india == 'true'
-        run: |
-          IFS=',' read -ra MODES <<< "${{ steps.inputs.outputs.modes }}"
-          for mode in "${MODES[@]}"; do
-            mode=$(echo "$mode" | xargs)
-            echo "Running ETF India 2026 — $mode"
-            python pipeline.py \
-              --universe config/universes/etf_india_2026.yaml \
-              --mode "$mode" \
-              --top-n ${{ steps.inputs.outputs.top_n }} \
-              --passing-only \
-              --output csv
-          done
-
-      # ── DAX 40 ──────────────────────────────────────────────────────
-      - name: Run DAX 40
-        if: steps.inputs.outputs.dax40 == 'true'
-        run: |
-          IFS=',' read -ra MODES <<< "${{ steps.inputs.outputs.modes }}"
-          for mode in "${MODES[@]}"; do
-            mode=$(echo "$mode" | xargs)
-            echo "Running DAX 40 — $mode"
-            python pipeline.py \
-              --universe config/universes/dax40.yaml \
-              --mode "$mode" \
-              --top-n ${{ steps.inputs.outputs.top_n }} \
-              --passing-only \
-              --output csv
-          done
-
-      # ── Portfolio picker: exact orders for the small accounts ───────
-      # Reads cash/holdings from config/portfolios/*.yaml (keep them updated
-      # on main after you trade). Never --apply in CI.
-      - name: Run weekly portfolio picker
-        run: |
-          for pf in config/portfolios/*.yaml; do
-            echo "Picker — $pf"
-            python weekly_picker.py --portfolio "$pf" --output-dir output/runs
-          done
-
-      # ── Residual momentum, Nifty 500: this week's paper orders ──────
-      # Archived index lists are cached between runs (CSV files are not in git);
-      # prices for every past and present member are downloaded fresh.
+      # Archived NSE index lists are cached between runs (CSV files are not in git);
+      # only Nifty 50 / 100 / 500 need them
       - name: Restore archived index lists
-        if: steps.inputs.outputs.resmom == 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -140,35 +52,25 @@ jobs:
           key: resmom-lists-${{ github.run_id }}
           restore-keys: resmom-lists-
 
+      - name: Download index lists
+        if: contains(fromJSON('["n50","n100","n500","all"]'), steps.inputs.outputs.universe)
+        run: python -m research.resmom.lists
+
       - name: Run residual momentum
-        if: steps.inputs.outputs.resmom == 'true'
         run: |
-          python -m research.resmom.lists
-          python -m research.resmom.live
+          python -m research.resmom.live --universe ${{ steps.inputs.outputs.universe }}
           mkdir -p output/runs
-          for f in output/resmom/paper/orders_*.md; do
-            cp "$f" "output/runs/resmom_$(basename "$f")"
+          for f in output/resmom/paper/*/orders_*.md; do
+            m=$(basename "$(dirname "$f")")
+            cp "$f" "output/runs/resmom_${m}_$(basename "$f")"
           done
 
-      # ── Generate markdown report ─────────────────────────────────────
-      - name: Generate report
-        run: python scripts/generate_report.py --date $(date +%Y%m%d) --output-dir output/runs
-
-      # ── Cleanup ─────────────────────────────────────────────────────
       - name: Delete cache and pycache
         run: |
           rm -rf data/cache/
           find . -type d -name __pycache__ -exec rm -rf {} +
 
-      # ── Keep the CSVs as a downloadable artifact (no CSV files in git) ─
-      - name: Upload CSV picks
-        uses: actions/upload-artifact@v4
-        with:
-          name: weekly-picks-csv
-          path: output/runs/*.csv
-          retention-days: 90
-
-      # ── Commit the markdown report to the picks/weekly branch ────────
+      # ── Commit the orders to the picks/weekly branch (markdown only, no CSV) ─
       - name: Commit to picks/weekly branch
         run: |
           git config user.name "github-actions[bot]"
@@ -176,5 +78,5 @@ jobs:
           git checkout -B picks/weekly
           git add -f output/runs/*.md
           git diff --cached --quiet && echo "No changes to commit" || \
-          git commit -m "chore(picks): weekly run $(date +%Y-%m-%d)"
+          git commit -m "chore(picks): residual momentum ${{ steps.inputs.outputs.universe }} $(date +%Y-%m-%d)"
           git push origin picks/weekly --force
