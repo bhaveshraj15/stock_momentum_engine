@@ -40,6 +40,14 @@ def config_for(market: str) -> Config:
     return Config(**{**M.costs(market), **{k: v for k, v in c.items() if k in Config.__dataclass_fields__}})
 
 
+def refresh_all(todo):
+    kinds = {}
+    for m in todo:                          # Nifty 50/100/500 share one price file
+        kinds.setdefault(M.MARKETS[m]["kind"], m)
+    for m in kinds.values():
+        M.refresh(m)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--universe", default=DEFAULT, choices=CHOICES + ["all"])
@@ -47,11 +55,7 @@ def main():
     a = ap.parse_args()
     todo = CHOICES if a.universe == "all" else [a.universe]
     if not a.no_refresh:
-        kinds = {}
-        for m in todo:                      # Nifty 50/100/500 share one price file
-            kinds.setdefault(M.MARKETS[m]["kind"], m)
-        for m in kinds.values():
-            M.refresh(m)
+        refresh_all(todo)
     for m in todo:
         run(m)
 
