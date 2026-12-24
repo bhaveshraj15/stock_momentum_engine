@@ -15,6 +15,11 @@ on:
           - n50     # Nifty 50
           - etf     # India-listed ETFs
           - dax     # DAX 40
+          - mdax
+          - eurostoxx50
+          - sp500
+          - nasdaq100
+          - nikkei225
           - all
 
 jobs:
