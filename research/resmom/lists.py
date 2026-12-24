@@ -15,6 +15,7 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import re
 import time
 import urllib.request
 
@@ -84,9 +85,35 @@ def snapshots():
     print(f"snapshots: {got} new, {len(list(out_dir.glob('*.csv')))} on disk")
 
 
+def _renames(b: bytes) -> bytes:
+    """The renames CSV, unpacked; raises if this is not the real file (e.g. a block page)."""
+    if b[:2] == b"\x1f\x8b":
+        b = gzip.decompress(b)
+    rows = re.findall(rb",[^,\r\n]+,[^,\r\n]+,\s*\d\d-[A-Za-z]{3}-\d{4}", b)      # older copies have no header
+    if len(rows) < 500:
+        raise ValueError("not the symbol-change file")
+    return b
+
+
 def symbol_changes():
-    (UH / "symbolchange.csv").write_bytes(_get(SYMBOL_CHANGES))
-    print("symbolchange.csv updated")
+    """NSE's rename file. NSE sometimes refuses cloud servers (HTTP 403): then keep the copy already
+    on disk (cached on CI), or take the newest Wayback Machine copy. Only very recent renames can
+    be missing from those."""
+    f = UH / "symbolchange.csv"
+    try:
+        f.write_bytes(_renames(_get(SYMBOL_CHANGES, tries=2)))
+        print("symbolchange.csv updated from NSE")
+        return
+    except Exception as e:
+        print(f"WARNING: NSE did not serve symbolchange.csv ({e})")
+    if f.exists():
+        print("  using the copy already on disk")
+        return
+    cdx = ("http://web.archive.org/cdx/search/cdx?url=nsearchives.nseindia.com/content/equities/symbolchange.csv"
+           "&output=json&filter=statuscode:200&limit=-1")
+    ts, orig = json.loads(_get(cdx))[-1][1:3]
+    f.write_bytes(_renames(_get(f"http://web.archive.org/web/{ts}id_/{orig}")))
+    print(f"  using the Wayback Machine copy of {ts[:4]}-{ts[4:6]}-{ts[6:8]}")
 
 
 if __name__ == "__main__":

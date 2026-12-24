@@ -22,12 +22,13 @@ UH = ROOT / "data" / "universe_history"
 
 # renames not in NSE's symbolchange file (demergers / later renames), old -> current yfinance symbol
 MANUAL = {"TATAMOTORS": "TMPV", "LTIM": "LTM", "MCDOWELL-N": "UNITDSPR", "IBULHSGFIN": "SAMMAANCAP",
-          "INFRATEL": "INDUSTOWER", "SESAGOA": "VEDL", "SSLT": "VEDL", "TATAGLOBAL": "TATACONSUM"}
+          "INFRATEL": "INDUSTOWER", "SESAGOA": "VEDL", "SSLT": "VEDL", "TATAGLOBAL": "TATACONSUM",
+          "ICICIPRULI": "ICICILIFE"}   # 23 Oct 2026: newer than the archived copy of the file
 
 
 @lru_cache(None)
 def rename_map() -> dict:
-    df = pd.read_csv(UH / "symbolchange.csv", encoding="latin1", header=None, skiprows=1,
+    df = pd.read_csv(UH / "symbolchange.csv", encoding="latin1", header=None,   # header row: harmless
                      names=["name", "old", "new", "date"]).dropna(subset=["old", "new"])
     df["date"] = pd.to_datetime(df["date"], format="%d-%b-%Y", errors="coerce")
     df = df.sort_values("date")
