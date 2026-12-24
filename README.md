@@ -426,10 +426,14 @@ python -m research.resmom.lists                    # archived NSE index lists (n
 python -m research.resmom.data                     # download prices for every past and present member
 python -m research.resmom.study grid n500          # development-period grid (2007-2020)
 python -m research.resmom.rank                     # weekly: Nifty 500 ranking only, no portfolio
-python -m research.resmom.rank --universe etf      # n50, n100, n500, etf, dax or all
+python -m research.resmom.rank --universe sp500    # any market key on this page, or all
 python -m research.resmom.live                     # optional: paper account + orders (same --universe choices)
 python -m research.resmom.tracker                  # Excel/Google Sheets tracker, Nifty 500 (needs openpyxl)
 ```
+
+`mdax`, `eurostoxx50`, `sp500`, `nasdaq100` and `nikkei225` are **ranking only**: they use today's
+member lists (`config/universes/<market>_2026-12.yaml`, update them when an index changes), have no
+backtest or paper account, and show the Nifty 500's 100-day market filter for information only.
 
 Paper accounts live in `output/resmom/paper/<market>/`. The weekly GitHub Actions run
 (`.github/workflows/weekly_picks.yml`) writes only the ranking, as
@@ -639,7 +643,8 @@ NSE index lists (cached between runs) and fresh prices; no CSV files are committ
 ### Manual Trigger
 
 Go to **Actions** → **Weekly Residual Momentum Ranking** → **Run workflow** and pick the market:
-`n500` (default), `n100`, `n50`, `etf`, `dax` or `all`.
+`n500` (default), `n100`, `n50`, `etf`, `dax`, `mdax`, `eurostoxx50`, `sp500`, `nasdaq100`,
+`nikkei225` or `all`.
 
 ### Viewing the Ranking
 
