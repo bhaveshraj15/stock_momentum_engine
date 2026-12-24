@@ -1,4 +1,4 @@
-name: Weekly Residual Momentum Orders
+name: Weekly Residual Momentum Ranking
 
 on:
   schedule:
@@ -14,11 +14,11 @@ on:
           - n100    # Nifty 100
           - n50     # Nifty 50
           - etf     # India-listed ETFs
-          - dax     # DAX 40 (EUR 500, fractional shares)
+          - dax     # DAX 40
           - all
 
 jobs:
-  weekly-orders:
+  weekly-ranking:
     runs-on: ubuntu-latest
 
     steps:
@@ -56,11 +56,11 @@ jobs:
         if: contains(fromJSON('["n50","n100","n500","all"]'), steps.inputs.outputs.universe)
         run: python -m research.resmom.lists
 
-      - name: Run residual momentum
+      - name: Rank by residual momentum
         run: |
-          python -m research.resmom.live --universe ${{ steps.inputs.outputs.universe }}
+          python -m research.resmom.rank --universe ${{ steps.inputs.outputs.universe }}
           mkdir -p output/runs
-          for f in output/resmom/paper/*/orders_*.md; do
+          for f in output/resmom/ranking/*/ranking_*.md; do
             m=$(basename "$(dirname "$f")")
             cp "$f" "output/runs/resmom_${m}_$(basename "$f")"
           done
@@ -70,7 +70,7 @@ jobs:
           rm -rf data/cache/
           find . -type d -name __pycache__ -exec rm -rf {} +
 
-      # ── Commit the orders to the picks/weekly branch (markdown only, no CSV) ─
+      # ── Commit the ranking to the picks/weekly branch (markdown only, no CSV) ─
       - name: Commit to picks/weekly branch
         run: |
           git config user.name "github-actions[bot]"
@@ -78,5 +78,5 @@ jobs:
           git checkout -B picks/weekly
           git add -f output/runs/*.md
           git diff --cached --quiet && echo "No changes to commit" || \
-          git commit -m "chore(picks): residual momentum ${{ steps.inputs.outputs.universe }} $(date +%Y-%m-%d)"
+          git commit -m "chore(picks): residual momentum ranking ${{ steps.inputs.outputs.universe }} $(date +%Y-%m-%d)"
           git push origin picks/weekly --force
