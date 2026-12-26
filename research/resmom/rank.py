@@ -34,7 +34,7 @@ def ranking(market: str) -> tuple[pd.DataFrame, dict]:
     d = M.load(market)
     close = d["close"]
     r = len(close.index) - 1
-    sc = d["score_residual"].iloc[r]
+    sc = d[f"score_{cfg.signal}"].iloc[r]
     hist = close.notna().sum()
     ok = d["elig"].iloc[r] & sc.notna() & (hist >= int(cfg.beta_days * 0.6)) & close.iloc[r].notna()
     s = sc[ok].sort_values(ascending=False)
@@ -82,10 +82,15 @@ def write(market: str) -> str:
              + (f" (at most {c['max_per_industry']} per industry)" if c["max_per_industry"] else "")
              + f"; when the month's last trading day also ends the week, keep a holding only while it "
                f"ranks <= {c['buffer']}; sell any week it "
-               f"ranks > {c['exit_rank']} or leaves the index.") if c else (
+               f"ranks > {c['exit_rank']} or leaves the index."
+             + (f" Skip a stock if one share costs more than its slot (Rs {info['capital'] / c['top_n']:,.0f} with "
+                f"Rs {info['capital']:,.0f})." if info["kind"] == "pit" else "")) if c else (
         "Ranking only: this market was not backtested, so the filter (the Nifty 500 setting) and any "
         "cut-off are untested here. Members are today's list.")
-    lines = [f"# Residual momentum ranking ({info['name']}) - close of {st['date'].date()}", "", filt, "", use, ""]
+    lines = [f"# {(c or {}).get('name', 'Residual momentum')} ranking ({info['name']}) - close of {st['date'].date()}", "", filt, "", use, ""]
+    if c and c["signal"] == "sortino":
+        lines += ["Score: (stock's Sortino ratio - beta x the market's Sortino ratio) / the stock's own volatility, "
+                  "over the past year without the latest month.", ""]
     if info["index"] and st["index_date"] != st["date"]:
         lines += [f"**WARNING: last {info['name']} index price is {st['index_date'].date()}: check the filter.**", ""]
     if c and "_warning" in c:

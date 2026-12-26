@@ -9,7 +9,7 @@ Accounts: Rs 50,000 (Nifty 50/100/500, ETFs, whole shares) or EUR 500 (DAX, frac
 Each account is re-simulated from START with the same engine as the backtest (look-ahead
 tested), and only NEW days / trades are appended to its ledger: rows already written never
 change. Files: output/resmom/paper/<market>/nav.csv, trades.csv, holdings.csv, orders_<date>.md
-Settings: research/resmom/config.json (frozen; chosen on 2007-2020 only, see study.py).
+Settings: research/resmom/config.json (its _note says how each market's were chosen).
 """
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def run(market: str, month_end: bool | None = None):
         sells, buys = (), preview_buys(d, cfg)
         nav_now = cfg.capital
     else:
-        res = backtest(close, d["open"], d["elig"], cfg, start=START, score=d["score_residual"],
+        res = backtest(close, d["open"], d["elig"], cfg, start=START, score=d[f"score_{cfg.signal}"],
                        mkt_index=d["index"], industry=d["industry"], first_trade_now=True,
                        last_is_month_end=month_end)
         append_ledger(res, out)
@@ -118,7 +118,7 @@ def preview_buys(d, cfg):
     idx = d["index"].reindex(d["close"].index).ffill()
     if cfg.sma and not (idx.iloc[-1] > idx.rolling(cfg.sma).mean().iloc[-1]):
         return ()
-    sc = d["score_residual"].iloc[r]
+    sc = d[f"score_{cfg.signal}"].iloc[r]
     hist = d["close"].notna().sum()
     ok = d["elig"].iloc[r] & sc.notna() & (hist >= int(cfg.beta_days * 0.6)) & d["close"].iloc[r].notna()
     order = sc[ok].sort_values(ascending=False).index
@@ -189,7 +189,7 @@ def write_orders(market, title, d, cfg, last, cash, holdings, sells, buys, nav_n
     px = d["close"].ffill().iloc[-1].copy()
     cash_after = cash + sum(holdings.get(t, 0) * px[t] * (1 - cfg.pct) - cfg.fixed for t in sells)
     per = cash_after / len(buys) if buys else 0
-    sc = d["score_residual"].iloc[-1]
+    sc = d[f"score_{cfg.signal}"].iloc[-1]
     real = etf_prices(list(buys) + list(holdings)) if etf else {}
 
     def units(t, value):
