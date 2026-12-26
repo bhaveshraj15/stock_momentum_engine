@@ -35,6 +35,7 @@ OUT = RES / "signal_test"
 SIGNALS = ["residual", "plain", "sharpe", "sortino", "res_sharpe", "res_sortino"]
 LOOK, SKIP, BETA = 252, 21, 756
 N = LOOK - SKIP
+N500 = dict(top_n=15, buffer=30, sma=100, max_per_industry=3, exit_rank=60)    # live until 2026-12-26
 FLOOR = 1e-3                    # smallest daily deviation, so a stale price cannot get a huge score
 
 
@@ -101,8 +102,9 @@ def run(job):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    frozen = {u: {k: v for k, v in c.items() if k not in ("signal", "_warning")}
+    frozen = {u: {k: v for k, v in c.items() if k not in ("name", "signal", "_warning")}
               for u, c in json.loads((RES.parents[1] / "research/resmom/config.json").read_text())["markets"].items()}
+    frozen["n500"] = N500                               # the settings this test was run with
     jobs, gj = [], []
     for u in frozen:
         for s in SIGNALS:
