@@ -1,0 +1,2 @@
+{"worst": {"Ret5none": [12,8], "Ret5stop 10%": [-14,12], "Ret10none": [-6,16], "Sor5none": [-14,12], "Sha5none": [-14,12], "Sha10none": [-14,6], "Sor5cash 25%": [-14,14], "Sor5both": [-16,-4], "Sha10cash 25%": [-14,-6]},
+ "avg": {"Ret5none": [12,8], "Ret5stop 10%": [-14,12], "Ret10none": [-6,16], "Sor5none": [-14,12], "Sha5none": [-14,12], "Sor10none": [26,-50], "Sha10none": [-14,8], "Sor5cash 25%": [-14,10], "Sha5cash 25%": [-16,6], "Sor10cash 25%": [34,-50], "Sha10cash 25%": [-14,-10]}}
