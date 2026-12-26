@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strategy arena</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#1f1d1a);--ink:light-dark(#191919,#efefef);--mute:light-dark(#5f5b55,#a8a39b);--rule:light-dark(#d8d4cd,#3a3631);--grey:light-dark(#b9b4ab,#5d5850);--acc:light-dark(#c8371e,#f0705a);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:auto;padding:24px max(16px,3vw) 64px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:0 0 8px;text-wrap:balance}h2{font-size:24px;line-height:1.15;margin:44px 0 6px}p{max-width:70ch;margin:6px 0 12px}
+.mute{color:var(--mute)}small,.small{font-size:14px}
+.panel{background:var(--panel);padding:16px;border-radius:6px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--mute);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#171513);font-weight:700;min-width:96px}
+:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
+input[type=range]{flex:1 1 180px;min-height:44px;accent-color:var(--acc)}
+.live{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px}
+@media(max-width:900px){.live{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%}svg text{fill:var(--mute);font-size:13px}svg text.lab{fill:var(--ink);font-weight:600}
+.row{display:grid;grid-template-columns:12px minmax(0,1fr) auto 52px;gap:8px;align-items:center;width:100%;min-height:36px;padding:2px 6px;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;text-align:left;font-size:15px}
+.row i{height:4px;border-radius:2px}.row b,.row span:last-child{font-variant-numeric:tabular-nums;text-align:right}.row[aria-pressed=true]{background:var(--bg)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th:first-child,td:first-child{text-align:left;white-space:normal;min-width:180px}th{font-size:14px;color:var(--mute);font-weight:600;vertical-align:bottom;white-space:normal}tr.pick td{font-weight:700;background:var(--bg)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;display:none;z-index:9;max-width:260px}
+ul{max-width:75ch;padding-left:20px}li{margin:6px 0}
+</style></head><body><main>
+<h1 id="head"></h1><p id="sub"></p>
+<div class="bar"><button class="main" id="play">Play</button>
+<select id="world" aria-label="Which market"></select><select id="seed" aria-label="Which run"></select>
+<select id="speed" aria-label="Speed"><option value="4">Slow</option><option value="12" selected>Normal speed</option><option value="40">Fast</option></select>
+<input type="range" id="pos" min="1" value="1" aria-label="Date"></div>
+<div class="live"><div class="panel"><div class="bar" style="margin:0"><b id="date"></b><span class="mute small">Value of ₹50,000 (each gridline doubles it)</span></div><svg id="c1" height="380" role="img" aria-label="Account value of every agent over time"></svg>
+<div class="mute small" style="margin-top:8px">How far below its own peak</div><svg id="c2" height="150" role="img" aria-label="Fall from peak of the highlighted agents"></svg></div>
+<div class="panel"><div class="bar small mute" style="margin:0 0 4px;justify-content:space-between"><span>Agent (click to highlight)</span><span>Value now · worst fall</span></div><div id="board"></div></div></div>
+<p class="small mute" id="note"></p>
+<h2>How the main choices compare on real prices</h2><p class="mute">After costs and tax. Middle result across 24 versions of each idea, which differ in number of stocks, market filter and trading week.</p>
+<div class="panel scroll"><table id="t1"></table></div>
+<h2>Year by year</h2><p class="mute" id="ynote"></p><div class="panel scroll"><table id="t2"></table></div>
+<h2>In the artificial market</h2><p>100 invented stocks. Agents' orders move prices. Yearly return, with worst fall below it; middle of 12 runs per market. This shows what breaks each strategy. It does not prove what will earn money, because I chose how the market works.</p><div class="panel scroll"><table id="t3"></table></div>
+<h2>Does the artificial market look real?</h2><div class="panel scroll"><table id="t4"></table></div>
+<h2>Ideas that lost money or did not help</h2><p class="mute">Single-idea stock strategies on real prices, 2007-2020, after costs and tax on a ₹50,000 account.</p><div class="panel scroll"><table id="t5"></table></div>
+<h2>Read this before trusting any number</h2><ul id="limits"></ul>
+</main><div id="tip"></div>
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',NM=D.names,COL={calm_mix:'var(--s1)',current_stocks:'var(--s2)',thirds:'var(--s3)',nifty:'var(--ink)'};
+const pc=(x,d=0)=>(x<0?'−':'')+Math.abs(x*100).toFixed(d)+'%',rs=x=>'₹'+Math.round(x).toLocaleString('en-IN');
+$('head').textContent=D.head;$('sub').textContent=D.sub;$('note').textContent=D.note;$('ynote').textContent=D.ynote;
+$('limits').innerHTML=D.limits.map(x=>`<li>${x}</li>`).join('');
+const tab=(id,h,r,pick)=>$(id).innerHTML=`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map((x,i)=>`<tr class="${i===pick?'pick':''}">${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}</tbody>`;
+tab('t1',...D.t1,0);tab('t2',...D.t2);tab('t3',...D.t3);tab('t4',...D.t4);tab('t5',...D.t5);
+$('world').innerHTML=Object.entries(D.worlds).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+let W,S,n,hi=new Set(Object.keys(COL)),timer,at=1,hover=null;
+const load=()=>{W=D.worlds[$('world').value];$('seed').innerHTML=W.runs.map((_,i)=>`<option value="${i}">Run ${i+1}</option>`).join('');$('seed').hidden=W.runs.length<2;pick()};
+const pick=()=>{S=W.runs[+$('seed').value||0];n=S[0].length;$('pos').max=n-1;at=n-1;draw()};
+const when=i=>W.dates?W.dates[i]:`Year ${Math.floor(i/W.per)+1}, week ${Math.floor(i%W.per*50/W.per)+1}`;
+const el=(t,a,p,s)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(s!=null)e.textContent=s;p.append(e);return e};
+const fall=(a,m)=>{let p=0,o=[];for(let i=0;i<=m;i++){p=Math.max(p,a[i]);o.push(a[i]/p-1)}return o};
+function draw(){
+ $('pos').value=at;$('date').textContent=when(at);
+ const R=94,L=66,w=$('c1').clientWidth||600,X=i=>L+i/(n-1)*(w-L-R),names=D.agents;
+ let lo=5e4,mx=5e4;S.forEach(a=>{for(let i=0;i<n;i++){lo=Math.min(lo,Math.max(a[i],6000));mx=Math.max(mx,a[i])}});
+ const H=380,l2=Math.log2,Y=v=>14+(1-(l2(Math.max(v,lo))-l2(lo))/(l2(mx)-l2(lo)))*(H-44);
+ const s=$('c1');s.replaceChildren();
+ for(let g=5e4/8;g<=mx;g*=2)if(g>=lo){el('line',{x1:L,x2:w-R,y1:Y(g),y2:Y(g),stroke:'var(--rule)'},s);el('text',{x:0,y:Y(g)+4},s,g>=1e5?`₹${+(g/1e5).toFixed(1)} lakh`:rs(g))}
+ const path=(a,y)=>{let d='',st=Math.max(1,Math.floor(at/900));for(let i=0;i<=at;i+=st)d+=(d?'L':'M')+X(i).toFixed(1)+' '+y(a[i],i).toFixed(1);return d+`L${X(at).toFixed(1)} ${y(a[at],at).toFixed(1)}`};
+ const ord=names.map((k,i)=>[k,i]).sort((a,b)=>hi.has(a[0])-hi.has(b[0]));
+ for(const[k,i]of ord){const on=hi.has(k);el('path',{d:path(S[i],Y),fill:'none',stroke:on?COL[k]||'var(--mute)':'var(--grey)','stroke-width':on?2:1,'stroke-dasharray':k==='nifty'?'5 4':'none'},s)}
+ let ls=ord.filter(([k])=>hi.has(k)).map(([k,i])=>({k,y:Y(S[i][at])})).sort((a,b)=>a.y-b.y);ls.forEach((q,i)=>{if(i)q.y=Math.max(q.y,ls[i-1].y+15)});
+ const over=ls.length?Math.max(0,ls.at(-1).y-(H-12)):0;ls.forEach(q=>el('text',{x:X(at)+6,y:q.y+4-over,class:'lab'},s,D.short[q.k]));
+ for(let j=0;j<4;j++){const i=Math.round(j*(n-1)/4);el('text',{x:X(i),y:H-6},s,W.dates?W.dates[i].slice(-4):`Year ${Math.round(i/W.per)+1}`)}
+ const q=$('c2'),dd=names.map((k,i)=>fall(S[i],at)),m=Math.min(-.2,...names.map((k,i)=>hi.has(k)?Math.min(...dd[i]):0)),Z=v=>10+v/m*122;q.replaceChildren();
+ for(const g of[0,m/2,m]){el('line',{x1:L,x2:w-R,y1:Z(g),y2:Z(g),stroke:'var(--rule)'},q);el('text',{x:w-R+6,y:Z(g)+4},q,pc(g))}
+ for(const[k,i]of ord)if(hi.has(k))el('path',{d:path(dd[i],Z),fill:'none',stroke:COL[k]||'var(--mute)','stroke-width':1.5,'stroke-dasharray':k==='nifty'?'5 4':'none'},q);
+ if(hover!=null&&hover<=at)for(const[v,h]of[[s,H-24],[q,140]])el('line',{x1:X(hover),x2:X(hover),y1:8,y2:h,stroke:'var(--mute)'},v);
+ const f=document.activeElement?.dataset?.k;
+ $('board').innerHTML=names.map((k,i)=>[k,S[i][at],Math.min(...dd[i])]).sort((a,b)=>b[1]-a[1]).map(([k,v,d])=>`<button class="row" data-k="${k}" aria-pressed="${hi.has(k)}"><i style="background:${hi.has(k)?COL[k]||'var(--mute)':'var(--grey)'}"></i><span>${NM[k]}</span><b>${rs(v)}</b><span>${pc(d)}</span></button>`).join('');
+ if(f)$('board').querySelector(`[data-k=${f}]`)?.focus();
+ draw.inv=x=>Math.max(0,Math.min(at,Math.round((x-L)/(w-L-R)*(n-1))));
+}
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='Play'};
+$('play').onclick=()=>{if(timer)return stop();if(at>=n-1)at=1;$('play').textContent='Pause';timer=setInterval(()=>{at=Math.min(n-1,at+Math.max(1,Math.round(+$('speed').value*n/4000)));draw();if(at>=n-1)stop()},60)};
+$('pos').oninput=e=>{stop();at=+e.target.value;draw()};$('world').onchange=()=>{stop();load()};$('seed').onchange=()=>{stop();pick()};
+$('board').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){hi.has(k)?hi.delete(k):hi.add(k);draw()}};
+for(const id of['c1','c2']){$(id).onpointermove=e=>{const b=$(id).getBoundingClientRect(),i=draw.inv(e.clientX-b.left);if(!timer){hover=i;draw()}const t=$('tip');t.innerHTML=`<b>${when(i)}</b><br>`+D.agents.map((k,j)=>[k,S[j][i]]).filter(x=>hi.has(x[0])).sort((a,b)=>b[1]-a[1]).map(x=>`${D.short[x[0]]}: ${rs(x[1])}`).join('<br>');t.style.display='block';t.style.left=Math.min(innerWidth-230,e.clientX+14)+'px';t.style.top=Math.max(8,e.clientY-90)+'px'};$(id).onpointerleave=()=>{hover=null;$('tip').style.display='none';draw()}}
+load();const ro=new ResizeObserver(()=>draw());ro.observe($('c1'));
+}</script></body></html>
