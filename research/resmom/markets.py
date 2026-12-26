@@ -14,7 +14,7 @@ from __future__ import annotations
 import pandas as pd
 import yaml
 
-from research.resmom.engine import plain_scores, residual_scores
+from research.resmom.engine import plain_scores, residual_scores, sortino_scores
 from research.resmom.universe import ROOT, current_symbol, eligibility
 
 MASTER = ROOT / "data" / "master"
@@ -104,7 +104,7 @@ def refresh(market: str) -> None:
 
 
 def load(market: str) -> dict:
-    """close/open/elig frames, market index, industry map and both scores."""
+    """close/open/elig frames, market index, industry map and all scores."""
     if market in _CACHE:
         return _CACHE[market]
     m = info(market)
@@ -143,5 +143,7 @@ def load(market: str) -> dict:
         d = dict(close=close, open=open_, elig=close.notna(), index=raw["Close"]["^GDAXI"], industry={})
     d["score_residual"] = residual_scores(d["close"], d["elig"])[0]
     d["score_plain"] = plain_scores(d["close"])
+    if "cash_rate" in m:                                 # ranking-only markets always use the residual score
+        d["score_sortino"] = sortino_scores(d["close"], d["elig"], cash_rate=m["cash_rate"])
     _CACHE[market] = d
     return d

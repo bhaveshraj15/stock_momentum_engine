@@ -34,7 +34,8 @@ import pandas as pd
 
 
 # --------------------------------------------------------------------------- signal
-def residual_scores(close: pd.DataFrame, elig: pd.DataFrame, beta_days=756, look=252, skip=21):
+def _market_fit(close, elig, beta_days):
+    """Clipped daily log returns, market return, beta and residual variance (all data up to each day)."""
     lr = np.log(close).diff()
     lr = lr.where(np.isfinite(lr))
     lr = lr.clip(-0.4, 0.4)
@@ -44,12 +45,31 @@ def residual_scores(close: pd.DataFrame, elig: pd.DataFrame, beta_days=756, look
     var_m = mkt.rolling(beta_days, min_periods=mp).var()
     beta = cov.div(var_m, axis=0)
     var_i = lr.rolling(beta_days, min_periods=mp).var()
-    resvar = (var_i - beta.pow(2).mul(var_m, axis=0)).clip(lower=1e-10)
+    return lr, mkt, beta, (var_i - beta.pow(2).mul(var_m, axis=0)).clip(lower=1e-10)
+
+
+def residual_scores(close: pd.DataFrame, elig: pd.DataFrame, beta_days=756, look=252, skip=21):
+    lr, mkt, beta, resvar = _market_fit(close, elig, beta_days)
     n = look - skip
     sr = lr.rolling(n, min_periods=int(n * 0.9)).sum().shift(skip)
     sm = mkt.rolling(n, min_periods=int(n * 0.9)).sum().shift(skip)
     resid = sr - beta.mul(sm, axis=0)
     return resid / (np.sqrt(resvar) * np.sqrt(n)), mkt
+
+
+def sortino_scores(close: pd.DataFrame, elig: pd.DataFrame, beta_days=756, look=252, skip=21, cash_rate=0.06):
+    """The residual score with Sortino ratios in place of returns:
+    (stock's Sortino - beta * market's Sortino) / residual volatility, over days t-look..t-skip.
+    Sortino = mean daily return above cash / downside deviation (all days, gains count as 0), annualised."""
+    lr, mkt, beta, resvar = _market_fit(close, elig, beta_days)
+    n = look - skip
+
+    def sortino(r):
+        x = r - cash_rate / 252
+        roll = lambda v: v.rolling(n, min_periods=int(n * 0.9)).mean()
+        down = np.sqrt(roll(x.clip(upper=0) ** 2).clip(lower=0)).clip(lower=1e-3)    # floor: stale prices
+        return (roll(x) / down).shift(skip) * np.sqrt(252)
+    return (sortino(lr) - beta.mul(sortino(mkt), axis=0)) / np.sqrt(resvar)
 
 
 def plain_scores(close: pd.DataFrame, look=252, skip=21):
@@ -68,7 +88,7 @@ class Config:
     exit_rank: int = 40             # weekly: sell earlier if rank falls below this
     sma: int = 0                    # market filter (0 = off), days of SMA on the market index
     max_per_industry: int = 0       # 0 = no cap
-    signal: str = "residual"        # residual | plain
+    signal: str = "residual"        # residual | plain | sortino (chooses markets.py score_<signal>)
     beta_days: int = 756
     look: int = 252
     skip: int = 21
@@ -117,8 +137,10 @@ def backtest(close: pd.DataFrame, open_: pd.DataFrame, elig: pd.DataFrame, cfg: 
     idx = close.index
     cols = list(close.columns)
     if score is None:
-        score = (residual_scores(close, elig, cfg.beta_days, cfg.look, cfg.skip)[0]
-                 if cfg.signal == "residual" else plain_scores(close, cfg.look, cfg.skip))
+        a = (cfg.beta_days, cfg.look, cfg.skip)
+        score = (residual_scores(close, elig, *a)[0] if cfg.signal == "residual"
+                 else sortino_scores(close, elig, *a, cfg.cash_rate) if cfg.signal == "sortino"
+                 else plain_scores(close, cfg.look, cfg.skip))
     S = score.to_numpy(float)
     E = elig.to_numpy(bool)
     C = close.to_numpy(float)
