@@ -384,35 +384,41 @@ Backtest 2016-now (next-open fills, costs): Nifty ~10.9%/yr vs index ~12.4%
 caution). Weekly, bi-weekly and monthly checks perform about the same for this
 rule because the buffer, not the calendar, decides the trading.
 
-### Residual momentum, Nifty 500 (`research/resmom/`)
+### Volatility-Scaled Residual Momentum, Nifty 500 (`research/resmom/`)
 
-Ranks stocks by the part of their past-year return (skipping the latest month) that their beta
-to the market does not explain, divided by how noisy that part was (Blitz, Huij & Martens).
+Ranks stocks by the part of their past-year Sortino ratio (skipping the latest month) that their beta
+to the market does not explain, divided by the stock's own volatility:
+`(stock's Sortino - beta x market's Sortino) / residual volatility`. It is a variant of residual
+momentum (Blitz, Huij & Martens), which uses returns in place of Sortino ratios; the other markets below
+still use that original score.
 Built and tested on **point-in-time** index membership: `research/resmom/universe.py` rebuilds
 Nifty 50 / 100 / 500 membership from archived official NSE lists (`data/universe_history/`).
 
 | Parameter | Value |
 |---|---|
 | Universe | Nifty 500 members on that date |
-| Hold | top 15, at most 3 per industry |
-| Check / trade | every week / when the month's last trading day also ends the week, about 5 times a year (keep while rank <= 30) |
-| Early exit | rank > 60 or left the index |
+| Hold | top 5, at most 3 per industry |
+| Check / trade | every week / when the month's last trading day also ends the week, about 5 times a year (keep while rank <= 10) |
+| Early exit | rank > 20 or left the index |
 | Market filter | all cash while the Nifty 500 is below its 100-day average |
 | Costs assumed | 0.17%/side + Rs 10/order, Rs 50,000 account, whole shares |
 
-Settings were chosen on 2007–2020 only, then checked on 2021–2026 (an 8-stock version was also
-run on that period): about 28.6%/yr with a worst
-drop of −20.5% (equal-weight Nifty 500 members: 18.1%). Most of that came from 2021 (+84%) and
-2023 (+64%); in 2024–2026 it beat the equal-weight index by only 0–5 points a year. On the Nifty
-50 and 100 it did not beat equal weight. Stocks with no price history (delisted, merged) are a
-bias that flatters the early years.
+These settings replaced the original score with 15 stocks on 2026-12-26. They were picked by comparing
+30 versions on all of 2007–2026, so **no period is left as an untouched test** and the results below
+flatter them. In 100 random-order 20-year journeys (after costs and tax, Rs 50,000) this version made
+23.9%/yr on average with a worst drop of −37%; the Nifty 500 index made 10.9% with −67%. With only 5
+stocks, one bad company hurts more. Replayed from January 2025 to December 2026 it made 14% in total before
+tax (Nifty 500: 6%; cash at 6% a year: about 12%). Stocks with no price history (delisted, merged) are a bias that
+flatters the early years.
 
-The same strategy can also run on other markets. Each market's settings were chosen on 2007–2020
-only (Nifty 50: 2013–2020) and checked once on 2021–2026 (`research/resmom/config.json`):
+Residual momentum can also run on other markets. Except for the Nifty 500, settings were chosen on
+2007–2020 only (Nifty 50: 2013–2020) and checked once on 2021–2026 (`research/resmom/config.json`).
+Results are after costs, before tax:
 
 | Market | Account | Hold | Market filter | 2007–20 CAGR / worst drop | 2021–26 CAGR / worst drop | 2021–26 equal weight |
 |---|---|---|---|---|---|---|
-| `n500` Nifty 500 (default) | Rs 50,000 | 15 | 100-day | 25.0% / −28.9% | 28.6% / −20.5% | 18.2% |
+| `n500` Nifty 500 (default) | Rs 50,000 | 5 | 100-day | 29.9% / −32.0% | 27.7% / −15.8% | 18.2% |
+| `n500` before 2026-12-26 | Rs 50,000 | 15 | 100-day | 25.0% / −28.9% | 28.6% / −20.5% | 18.2% |
 | `n100` Nifty 100 | Rs 50,000 | 10 | 100-day | 17.9% / −24.1% | 10.4% / −15.6% | 15.8% |
 | `n50` Nifty 50 | Rs 50,000 | 15 | none | 15.3% / −33.5% | 15.1% / −24.7% | 16.4% |
 | `etf` India-listed ETFs | Rs 50,000 | 5 | 200-day | 13.3% / −14.6% | 13.6% / −14.5% | 18.0% |
@@ -637,7 +643,7 @@ output/backtests/
 
 ## Weekly Automation
 
-Every Sunday at 5:00pm IST GitHub Actions ranks the Nifty 500 by residual momentum and commits
+Every Sunday at 5:00pm IST GitHub Actions ranks the Nifty 500 by Volatility-Scaled Residual Momentum and commits
 the ranking (no portfolio or orders) to the `picks/weekly` branch (main stays clean). It downloads the archived
 NSE index lists (cached between runs) and fresh prices; no CSV files are committed.
 
